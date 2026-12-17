@@ -269,4 +269,42 @@ void main() {
       expect(page.stamps, isEmpty);
     },
   );
+
+  test('Ausweis-Modus setzt Karten in Originalgröße auf A4', () async {
+    final tmp = await Directory.systemTemp.createTemp('openscanner_id');
+    addTearDown(() => tmp.delete(recursive: true));
+    // Vorderseite quer (rot), Rückseite hochkant gescannt (blau).
+    final front = p.join(tmp.path, 'front.png');
+    final back = p.join(tmp.path, 'back.png');
+    File(front).writeAsBytesSync(
+      img.encodePng(img.Image(width: 856, height: 540)..clear(img.ColorRgb8(220, 0, 0))),
+    );
+    File(back).writeAsBytesSync(
+      img.encodePng(img.Image(width: 540, height: 856)..clear(img.ColorRgb8(0, 0, 220))),
+    );
+    final out = p.join(tmp.path, 'page.jpg');
+    await composeIdCardPage([front, back], out);
+    final page = img.decodeJpg(File(out).readAsBytesSync())!;
+    expect((page.width, page.height), (kA4Width, kA4Height));
+
+    // Rote Fläche der Vorderseite vermessen: Breite muss 85,6 mm entsprechen.
+    const pxPerMm = kA4Width / 210.0;
+    final row = (35 + 27) * pxPerMm ~/ 1; // Mitte der ersten Karte
+    final redXs = [
+      for (var x = 0; x < page.width; x++)
+        if (page.getPixel(x, row).r > 150 && page.getPixel(x, row).b < 100) x,
+    ];
+    final widthMm = (redXs.last - redXs.first + 1) / pxPerMm;
+    expect(widthMm, closeTo(kIdCardWidthMm, 1.0));
+
+    // Rückseite liegt quer darunter (gedreht) und ist blau.
+    final row2 = ((35 + 54 + 15 + 27) * pxPerMm).round();
+    final blueXs = [
+      for (var x = 0; x < page.width; x++)
+        if (page.getPixel(x, row2).b > 150 && page.getPixel(x, row2).r < 100) x,
+    ];
+    expect((blueXs.last - blueXs.first + 1) / pxPerMm, closeTo(kIdCardWidthMm, 1.0));
+    // Rand bleibt weiß.
+    expect(page.getPixel(20, 20).r, greaterThan(240));
+  });
 }

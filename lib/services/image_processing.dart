@@ -522,3 +522,42 @@ void _clearThinRuns(
     }
   });
 }
+
+/// A4 bei 300 dpi.
+const int kA4Width = 2480;
+const int kA4Height = 3508;
+
+/// ID-1-Karte (Personalausweis, Führerschein, Bankkarte): 85,6 × 54 mm.
+const double kIdCardWidthMm = 85.6;
+const double kIdCardHeightMm = 54.0;
+
+/// Setzt die Kartenbilder [cards] (Vorder-, ggf. Rückseite) in Originalgröße
+/// untereinander auf eine weiße A4-Seite und speichert sie als JPEG.
+Future<void> composeIdCardPage(List<String> cards, String dst) {
+  return Isolate.run(() {
+    const pxPerMm = kA4Width / 210.0;
+    final cardW = (kIdCardWidthMm * pxPerMm).round();
+    final cardH = (kIdCardHeightMm * pxPerMm).round();
+    final page = img.Image(width: kA4Width, height: kA4Height)..clear(img.ColorRgb8(255, 255, 255));
+
+    // Karten im oberen Seitendrittel mit 15 mm Abstand anordnen.
+    final gap = (15 * pxPerMm).round();
+    final top = (35 * pxPerMm).round();
+    for (var i = 0; i < cards.length && i < 2; i++) {
+      final decoded = img.decodeImage(File(cards[i]).readAsBytesSync());
+      if (decoded == null) throw const FormatException('Bildformat wird nicht unterstützt');
+      var card = img.bakeOrientation(decoded);
+      // Hochkant gescannte Karten ins Querformat drehen.
+      if (card.height > card.width) card = img.copyRotate(card, angle: 90);
+      // In das Kartenformat einpassen (Seitenverhältnis bleibt erhalten).
+      final scale = math.min(cardW / card.width, cardH / card.height);
+      final w = (card.width * scale).round();
+      final h = (card.height * scale).round();
+      card = img.copyResize(card, width: w, height: h, interpolation: img.Interpolation.average);
+      final x = (kA4Width - w) ~/ 2;
+      final y = top + i * (cardH + gap) + (cardH - h) ~/ 2;
+      img.compositeImage(page, card, dstX: x, dstY: y);
+    }
+    File(dst).writeAsBytesSync(img.encodeJpg(page, quality: 92));
+  });
+}

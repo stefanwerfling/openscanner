@@ -75,6 +75,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (doc != null && mounted) await _open(doc);
   }
 
+  Future<void> _createIdCard() async {
+    final doc = await createIdCardDocument(context, folderId: widget.folderId);
+    if (doc != null && mounted) await _open(doc);
+  }
+
   Future<void> _rename(ScanDocument doc) async {
     final name = await promptText(context, title: 'Umbenennen', initial: doc.name);
     if (name != null) await _store.rename(doc, name);
@@ -299,6 +304,15 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (ScanService.cameraSupported) ...[
+            FloatingActionButton.small(
+              heroTag: 'idcard',
+              tooltip: 'Ausweis scannen',
+              onPressed: _createIdCard,
+              child: const Icon(Icons.badge_outlined),
+            ),
+            const SizedBox(height: 12),
+          ],
           FloatingActionButton.small(
             heroTag: 'import',
             tooltip: 'Bilder importieren',

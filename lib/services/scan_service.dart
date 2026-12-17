@@ -12,8 +12,9 @@ class ScanService {
   static bool get cameraSupported => Platform.isAndroid || Platform.isIOS;
 
   /// Startet den Kamera-Scanner. Liefert eine leere Liste bei Abbruch.
-  static Future<List<String>> scanWithCamera() async {
+  static Future<List<String>> scanWithCamera({int maxPages = 100}) async {
     final result = await CunningDocumentScanner.scanDocuments(
+      noOfPages: maxPages,
       scannerSource: ScannerSource.camera,
       output: ScanOutput.images,
       androidScannerMode: AndroidScannerMode.full,

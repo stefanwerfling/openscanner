@@ -10,7 +10,6 @@
   - `pdf`-Paket hat nur die abstrakte Klasse `PdfEncryption`; AES-Verschlüsselung
     (PDF Standard Security Handler, z. B. AES-256/R6) muss selbst umgesetzt werden,
     z. B. mit `pointycastle`. Sicherheitskritisch → gründlich testen (qpdf/pdftotext).
-- [ ] Ausweis-Modus (Vorder- und Rückseite auf einer Seite)
 
 ## Erledigt
 - [x] Scannen mit Kantenerkennung (ML Kit / VisionKit), Galerie-Import
@@ -26,3 +25,5 @@
 - [x] Ordner (eine Ebene): anlegen, umbenennen, löschen, Dokumente verschieben
 - [x] Unterschrift: zeichnen, speichern, auf Seite platzieren, entfernen
   (wird nach dem Filter eingerechnet, bleibt bei Filterwechsel erhalten)
+- [x] Ausweis-Modus: Vorder-/Rückseite in Originalgröße (85,6 × 54 mm) auf A4
+  (Montage per Test vermessen; Scan mit echter Karte noch vom Nutzer zu testen)

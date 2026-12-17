@@ -1,7 +1,8 @@
 # OpenScanner – Aufgaben
 
 ## Geplant
-- (derzeit nichts offen)
+- [ ] Live-Scanner auf dem Gerät testen (neue Kantenerkennung; 3–4 Seiten,
+  dann Seite 1 erneut → Duplikatwarnung) und Schwellen ggf. nachjustieren
 
 ## Erledigt
 - [x] Scannen mit Kantenerkennung (ML Kit / VisionKit), Galerie-Import
@@ -26,3 +27,8 @@
   Schlüssel im Android-Keystore/iOS-Schlüsselbund, Zustimmung vor dem Senden,
   Ergebnis pro Seite gespeichert und durchsuchbar.
   Hinweis: Linux-Desktop-Build braucht `libsecret-1-dev`.
+- [x] Live-Scanner (eigene Kamera): Seitenerkennung live (Hough-Kanten,
+  „Papier“-Maß gegen Hand/Holz, Subpixel-Verfeinerung), automatische
+  Aufnahme bei ruhiger Seite, wartet auf Seitenwechsel, Duplikaterkennung
+  (Bildsignatur + erkannter Text) mit „Behalten“-Option.
+  Kalibrierung: `dart run tool/detector_eval.dart`

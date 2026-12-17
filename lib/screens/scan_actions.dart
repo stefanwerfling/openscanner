@@ -5,21 +5,64 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/document.dart';
+import '../services/app_settings.dart';
 import '../services/document_store.dart';
 import '../services/image_processing.dart';
 import '../services/scan_service.dart';
 import '../widgets/common.dart';
+import 'live_scan_screen.dart';
 
 enum ScanSource { camera, gallery }
 
-Future<List<String>> _acquire(BuildContext context, ScanSource source) async {
+/// Ergebnis einer Aufnahme: Bilder, optional Zuschnitte und Filter.
+class _Acquired {
+  const _Acquired(this.paths, {this.crops, this.filter = PageFilter.original, this.live = false});
+  final List<String> paths;
+  final List<List<double>?>? crops;
+  final PageFilter filter;
+
+  /// Aus dem eigenen Live-Scanner (Fotos liegen im Cache und werden danach gelöscht).
+  final bool live;
+}
+
+Future<_Acquired> _acquire(BuildContext context, ScanSource source) async {
   try {
-    return source == ScanSource.camera
-        ? await ScanService.scanWithCamera()
-        : await ScanService.importImages();
+    if (source == ScanSource.camera &&
+        ScanService.cameraSupported &&
+        (await AppSettings.load()).liveScanner) {
+      if (!context.mounted) return const _Acquired([]);
+      final results = await Navigator.push<List<LiveScanResult>>(
+        context,
+        MaterialPageRoute(builder: (_) => const LiveScanScreen()),
+      );
+      if (results == null) return const _Acquired([]);
+      return _Acquired(
+        [for (final r in results) r.path],
+        crops: [for (final r in results) r.crop],
+        filter: PageFilter.enhanced,
+        live: true,
+      );
+    }
+    return _Acquired(
+      source == ScanSource.camera
+          ? await ScanService.scanWithCamera()
+          : await ScanService.importImages(),
+    );
   } catch (e) {
     if (context.mounted) showSnack(context, 'Scanner konnte nicht gestartet werden: $e');
-    return const [];
+    return const _Acquired([]);
+  }
+}
+
+Future<void> _cleanup(_Acquired a) async {
+  if (a.live) {
+    for (final path in a.paths) {
+      try {
+        await File(path).delete();
+      } catch (_) {}
+    }
+  } else {
+    await ScanService.cleanup();
   }
 }
 
@@ -35,14 +78,19 @@ Future<ScanDocument?> createDocumentFrom(
   ScanSource source, {
   String? folderId,
 }) async {
-  final paths = await _acquire(context, source);
-  if (paths.isEmpty || !context.mounted) return null;
+  final a = await _acquire(context, source);
+  if (a.paths.isEmpty || !context.mounted) return null;
   final result = await runBusy(
     context,
     'Seiten werden verarbeitet …',
-    () => DocumentStore.instance.createDocument(paths, folderId: folderId),
+    () => DocumentStore.instance.createDocument(
+      a.paths,
+      folderId: folderId,
+      crops: a.crops,
+      filter: a.filter,
+    ),
   );
-  await ScanService.cleanup();
+  await _cleanup(a);
   if (result == null || !context.mounted) return null;
   final (doc, stats) = result;
   _reportFailures(context, stats);
@@ -55,14 +103,14 @@ Future<ScanDocument?> createDocumentFrom(
 
 /// Hängt gescannte bzw. importierte Seiten an [doc] an.
 Future<void> addPagesTo(BuildContext context, ScanDocument doc, ScanSource source) async {
-  final paths = await _acquire(context, source);
-  if (paths.isEmpty || !context.mounted) return;
+  final a = await _acquire(context, source);
+  if (a.paths.isEmpty || !context.mounted) return;
   final stats = await runBusy(
     context,
     'Seiten werden hinzugefügt …',
-    () => DocumentStore.instance.addPages(doc, paths),
+    () => DocumentStore.instance.addPages(doc, a.paths, crops: a.crops, filter: a.filter),
   );
-  await ScanService.cleanup();
+  await _cleanup(a);
   if (stats != null && context.mounted) _reportFailures(context, stats);
 }
 

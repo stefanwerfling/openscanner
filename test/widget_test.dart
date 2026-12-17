@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openscanner/services/ai_ocr_service.dart';
 import 'package:openscanner/services/image_processing.dart';
+import 'package:openscanner/services/page_detector.dart';
 import 'package:openscanner/services/pdf_encryption.dart';
 import 'package:path/path.dart' as p;
 
@@ -494,6 +496,147 @@ void main() {
       final page = ScanPage(id: 'x', originalFile: 'o.jpg', renderedFile: 'r.jpg', aiText: 'Hallo');
       final back = ScanPage.fromJson(jsonDecode(jsonEncode(page.toJson())) as Map<String, dynamic>);
       expect(back.aiText, 'Hallo');
+    });
+  });
+
+  group('Live-Scanner', () {
+    // Dunkler Hintergrund mit hellem, perspektivisch verzerrtem Blatt, auf
+    // dem je nach [seed] andere „Textzeilen“ (dunkle Balken) stehen.
+    GrayImage scene(List<double> quad, int seed, {int w = 240, int h = 320}) {
+      final r = math.Random(seed);
+      const pw = 300;
+      const ph = 420;
+      final page = Uint8List(pw * ph)..fillRange(0, pw * ph, 235);
+      for (var y = 30; y < ph - 30; y += 14) {
+        var x = 25;
+        while (x < pw - 40) {
+          final len = 15 + r.nextInt(45);
+          for (var yy = y; yy < y + 6; yy++) {
+            for (var xx = x; xx < math.min(pw - 25, x + len); xx++) {
+              page[yy * pw + xx] = 40;
+            }
+          }
+          x += len + 8 + r.nextInt(10);
+        }
+      }
+      final pts = [for (var i = 0; i < 4; i++) (quad[i * 2] * (w - 1), quad[i * 2 + 1] * (h - 1))];
+      final hm = homography(pts, [
+        (0.0, 0.0),
+        (pw - 1.0, 0.0),
+        (pw - 1.0, ph - 1.0),
+        (0.0, ph - 1.0),
+      ]);
+      final out = Uint8List(w * h);
+      final noise = math.Random(seed + 1000);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final d = hm[6] * x + hm[7] * y + 1;
+          final u = ((hm[0] * x + hm[1] * y + hm[2]) / d).round();
+          final v = ((hm[3] * x + hm[4] * y + hm[5]) / d).round();
+          final inside = u >= 0 && v >= 0 && u < pw && v < ph;
+          final base = inside ? page[v * pw + u] : 70 + (x * 7 + y * 3) % 25;
+          out[y * w + x] = (base + noise.nextInt(9) - 4).clamp(0, 255);
+        }
+      }
+      return GrayImage(out, w, h);
+    }
+
+    const quadA = [0.15, 0.12, 0.85, 0.15, 0.88, 0.88, 0.12, 0.85];
+    const quadB = [0.22, 0.18, 0.80, 0.10, 0.90, 0.82, 0.18, 0.92];
+
+    test('erkennt die Ecken eines schrägen Blatts', () {
+      for (final q in [quadA, quadB]) {
+        final found = detectPage(scene(q, 1));
+        expect(found, isNotNull);
+        for (var i = 0; i < 8; i++) {
+          expect((found![i] - q[i]).abs(), lessThan(0.02), reason: 'Koordinate $i');
+        }
+      }
+    });
+
+    test('kein Blatt → keine Erkennung', () {
+      final g = scene(const [0, 0, 0.01, 0, 0.01, 0.01, 0, 0.01], 1);
+      expect(detectPage(g), isNull);
+      expect(
+        detectPage(GrayImage(Uint8List(240 * 320)..fillRange(0, 240 * 320, 128), 240, 320)),
+        isNull,
+      );
+    });
+
+    test('gleiche Seite ähnlich, andere Seite nicht', () {
+      PageFingerprint fp(List<double> q, int seed) {
+        final g = scene(q, seed);
+        return PageFingerprint(pageSignature(g, detectPage(g)!));
+      }
+
+      final a1 = fp(quadA, 1);
+      final a2 = fp(quadB, 1);
+      final b = fp(quadA, 2);
+      expect(signatureSimilarity(a1.signature, a2.signature), greaterThan(0.85));
+      expect(signatureSimilarity(a1.signature, b.signature), lessThan(0.8));
+      expect(isDuplicate(a1, a2), isTrue);
+      expect(isDuplicate(a1, b), isFalse);
+    });
+
+    test('Text entscheidet, wenn genug Wörter erkannt wurden', () {
+      final sig = Float32List(kSignatureSide * kSignatureSide)..[0] = 1;
+      final other = Float32List(kSignatureSide * kSignatureSide)..[1] = 1;
+      final textA = wordSet(List.generate(20, (i) => 'Wort$i').join(' '));
+      final textB = wordSet(List.generate(20, (i) => 'Anders$i').join(' '));
+      // Bild verschieden, Text gleich → doppelt
+      expect(isDuplicate(PageFingerprint(sig, textA), PageFingerprint(other, textA)), isTrue);
+      // Bild gleich (z. B. gleiches Formular), Text verschieden → nicht doppelt
+      expect(
+        isDuplicate(
+          PageFingerprint(sig, textA),
+          PageFingerprint(Float32List.fromList(sig.map((v) => v * 0.99).toList()), textB),
+        ),
+        isTrue,
+        reason: 'praktisch identisches Bild (≥ 0.97) bleibt doppelt',
+      );
+      final similar = Float32List(kSignatureSide * kSignatureSide)
+        ..[0] = 0.9
+        ..[1] = math.sqrt(1 - 0.81);
+      expect(isDuplicate(PageFingerprint(sig, textA), PageFingerprint(similar, textB)), isFalse);
+      expect(isDuplicate(PageFingerprint(sig), PageFingerprint(similar)), isTrue);
+    });
+
+    test('YUV: Papier bleibt hell, Haut wird dunkel', () {
+      // 2 × 1 Pixel: links weiß (Y 220, neutral), rechts hautfarben
+      // (≈ RGB 220/160/120 → Y 172, U 101, V 162).
+      final y = Uint8List.fromList([220, 172]);
+      final u = Uint8List.fromList([128, 101]);
+      final v = Uint8List.fromList([128, 162]);
+      // Je Pixel eigener UV-Wert (Abstand 1, ohne Unterabtastung im Test
+      // über uvPixelStride auf Halbpixel-Index): x>>1 → beide 0, daher
+      // getrennt prüfen.
+      GrayImage px(int i) => sampleLuma(
+        Uint8List.fromList([y[i]]),
+        width: 1,
+        height: 1,
+        rowStride: 1,
+        u: Uint8List.fromList([u[i]]),
+        v: Uint8List.fromList([v[i]]),
+        uvRowStride: 1,
+      );
+      expect(px(0).data.first, closeTo(220, 2));
+      expect(px(1).data.first, lessThan(135));
+    });
+
+    test('Kamerabild wird verkleinert und gedreht', () {
+      // 4 × 2-Bild, Zeilenabstand 5 (Padding), Werte = Index
+      final bytes = Uint8List.fromList([0, 1, 2, 3, 99, 4, 5, 6, 7, 99]);
+      final g = sampleLuma(
+        bytes,
+        width: 4,
+        height: 2,
+        rowStride: 5,
+        targetLong: 4,
+        quarterTurns: 1,
+      );
+      expect((g.width, g.height), (2, 4));
+      // Um 90° im Uhrzeigersinn: erste Zeile = linke Spalte von unten nach oben
+      expect(g.data, [4, 0, 5, 1, 6, 2, 7, 3]);
     });
   });
 }

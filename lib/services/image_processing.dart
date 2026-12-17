@@ -115,7 +115,7 @@ img.Image warpPerspective(img.Image source, List<double> quad, {int maxSide = kM
   final h = math.max(1, (outH * scale).round());
 
   // Homographie vom Zielrechteck auf das Quellviereck.
-  final hm = _homography([
+  final hm = homography([
     (0.0, 0.0),
     ((w - 1).toDouble(), 0.0),
     ((w - 1).toDouble(), (h - 1).toDouble()),
@@ -153,7 +153,7 @@ img.Image warpPerspective(img.Image source, List<double> quad, {int maxSide = kM
 /// Löst die 8 Unbekannten der Homographie, die [from] auf [to] abbildet
 /// (Gauß-Elimination). Ergebnis: [a, b, c, d, e, f, g, h] mit
 /// x' = (ax + by + c) / (gx + hy + 1), y' = (dx + ey + f) / (gx + hy + 1).
-List<double> _homography(List<(double, double)> from, List<(double, double)> to) {
+List<double> homography(List<(double, double)> from, List<(double, double)> to) {
   final m = List.generate(8, (_) => List<double>.filled(9, 0));
   for (var i = 0; i < 4; i++) {
     final (x, y) = from[i];

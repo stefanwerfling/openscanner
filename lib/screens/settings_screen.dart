@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/ai_ocr_service.dart';
+import '../services/app_settings.dart';
 import '../widgets/common.dart';
 
 /// Einstellungen, derzeit für die optionale KI-Texterkennung.
@@ -16,6 +17,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _modelController = TextEditingController();
   final _urlController = TextEditingController();
   AiSettings? _settings;
+  AppSettings? _app;
   bool _hasKey = false;
   bool _obscure = true;
   bool _busy = false;
@@ -36,10 +38,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     final settings = await AiOcrService.loadSettings();
+    final app = await AppSettings.load();
     final key = await AiOcrService.apiKey();
     if (!mounted) return;
     setState(() {
       _settings = settings;
+      _app = app;
       _hasKey = key != null;
       _modelController.text = settings.model;
       _urlController.text = settings.baseUrl;
@@ -133,6 +137,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Text('Scanner', style: theme.textTheme.titleMedium),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Live-Scanner'),
+                  subtitle: const Text(
+                    'Erkennt die Seite live, nimmt automatisch auf und überspringt doppelte Seiten. '
+                    'Aus: Scanner von Google bzw. Apple.',
+                  ),
+                  value: _app!.liveScanner,
+                  onChanged: (v) async {
+                    _app!.liveScanner = v;
+                    await _app!.save();
+                    setState(() {});
+                  },
+                ),
+                const Divider(height: 32),
                 Text('KI-Texterkennung (OpenAI)', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Text(

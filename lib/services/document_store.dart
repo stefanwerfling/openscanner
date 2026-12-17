@@ -109,10 +109,15 @@ class DocumentStore extends ChangeNotifier {
   }
 
   /// Legt ein neues Dokument aus den Bildern unter [imagePaths] an.
+  ///
+  /// Optional je Bild ein Zuschnitt ([crops], gleiche Länge wie
+  /// [imagePaths]) und ein gemeinsamer [filter].
   Future<(ScanDocument, AddPagesResult)> createDocument(
     List<String> imagePaths, {
     String? name,
     String? folderId,
+    List<List<double>?>? crops,
+    PageFilter filter = PageFilter.original,
   }) async {
     final now = DateTime.now();
     final doc = ScanDocument(
@@ -123,22 +128,35 @@ class DocumentStore extends ChangeNotifier {
       folderId: folderId,
     );
     await Directory(docDir(doc)).create(recursive: true);
-    final result = await _importImages(doc, imagePaths);
+    final result = await _importImages(doc, imagePaths, crops: crops, filter: filter);
     _documents.insert(0, doc);
     await _commit(doc);
     return (doc, result);
   }
 
-  Future<AddPagesResult> addPages(ScanDocument doc, List<String> imagePaths) async {
-    final result = await _importImages(doc, imagePaths);
+  Future<AddPagesResult> addPages(
+    ScanDocument doc,
+    List<String> imagePaths, {
+    List<List<double>?>? crops,
+    PageFilter filter = PageFilter.original,
+  }) async {
+    final result = await _importImages(doc, imagePaths, crops: crops, filter: filter);
     await _commit(doc);
     return result;
   }
 
-  Future<AddPagesResult> _importImages(ScanDocument doc, List<String> imagePaths) async {
+  Future<AddPagesResult> _importImages(
+    ScanDocument doc,
+    List<String> imagePaths, {
+    List<List<double>?>? crops,
+    PageFilter filter = PageFilter.original,
+  }) async {
+    assert(crops == null || crops.length == imagePaths.length);
     var added = 0;
     var failed = 0;
-    for (final path in imagePaths) {
+    for (var i = 0; i < imagePaths.length; i++) {
+      final path = imagePaths[i];
+      final crop = crops?[i];
       final id = _uuid.v4();
       final ext = p.extension(path).toLowerCase();
       final originalName = '${id}_orig${ext.isEmpty ? '.jpg' : ext}';
@@ -149,10 +167,19 @@ class DocumentStore extends ChangeNotifier {
         await renderPageFile(
           src: original.path,
           dst: p.join(docDir(doc), renderedName),
-          filter: PageFilter.original,
+          filter: filter,
           rotation: 0,
+          crop: crop,
         );
-        doc.pages.add(ScanPage(id: id, originalFile: originalName, renderedFile: renderedName));
+        doc.pages.add(
+          ScanPage(
+            id: id,
+            originalFile: originalName,
+            renderedFile: renderedName,
+            filter: filter,
+            crop: crop,
+          ),
+        );
         added++;
       } catch (e) {
         debugPrint('Bild $path konnte nicht importiert werden: $e');

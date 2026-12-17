@@ -43,6 +43,7 @@ dependencies:
   image: ^4.13.1
   uuid: ^4.7.0
   path: ^1.9.1
+  pointycastle: ^4.0.0
 
 dev_dependencies:
   flutter_test:

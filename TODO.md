@@ -6,11 +6,6 @@
   - Bild wird nur nach ausdrücklichem Tippen auf „KI-Erkennung“ gesendet
   - Standard bleibt komplett offline (ML Kit)
   - Hintergrund: ML Kit liest Handschrift trotz Linienentfernung nur teilweise
-- [ ] PDF mit Passwort schützen
-  - `pdf`-Paket hat nur die abstrakte Klasse `PdfEncryption`; AES-Verschlüsselung
-    (PDF Standard Security Handler, z. B. AES-256/R6) muss selbst umgesetzt werden,
-    z. B. mit `pointycastle`. Sicherheitskritisch → gründlich testen (qpdf/pdftotext).
-
 ## Erledigt
 - [x] Scannen mit Kantenerkennung (ML Kit / VisionKit), Galerie-Import
 - [x] Dokumentenliste mit Suche und Sortierung
@@ -27,3 +22,6 @@
   (wird nach dem Filter eingerechnet, bleibt bei Filterwechsel erhalten)
 - [x] Ausweis-Modus: Vorder-/Rückseite in Originalgröße (85,6 × 54 mm) auf A4
   (Montage per Test vermessen; Scan mit echter Karte noch vom Nutzer zu testen)
+- [x] PDF mit Passwort: AES-256 (ISO 32000-2, R6) mit pointycastle;
+  geprüft mit qpdf/pikepdf und poppler (falsches Passwort abgelehnt,
+  Bild bitgenau, keine Klartext-Reste, auch auf dem Gerät)

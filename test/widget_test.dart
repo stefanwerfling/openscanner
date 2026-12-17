@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -7,6 +9,7 @@ import 'package:openscanner/models/ocr.dart';
 import 'package:openscanner/services/document_store.dart';
 import 'package:openscanner/services/export_service.dart';
 import 'package:openscanner/services/image_processing.dart';
+import 'package:openscanner/services/pdf_encryption.dart';
 import 'package:path/path.dart' as p;
 
 /// Simuliertes Dokumentfoto: Papier mit Helligkeitsverlauf (Schatten)
@@ -306,5 +309,55 @@ void main() {
     expect((blueXs.last - blueXs.first + 1) / pxPerMm, closeTo(kIdCardWidthMm, 1.0));
     // Rand bleibt weiß.
     expect(page.getPixel(20, 20).r, greaterThan(240));
+  });
+
+  test('PDF mit Passwort ist AES-256-verschlüsselt und enthält keinen Klartext', () async {
+    final tmp = await Directory.systemTemp.createTemp('openscanner_enc');
+    addTearDown(() => tmp.delete(recursive: true));
+    final jpg = p.join(tmp.path, 'page.jpg');
+    final jpegBytes = img.encodeJpg(_fakeScan(w: 120, h: 160));
+    File(jpg).writeAsBytesSync(jpegBytes);
+    final pages = [
+      PdfPageInput(jpg, const [
+        OcrLine(text: 'Kontonummer', left: 0.1, top: 0.1, width: 0.5, height: 0.05),
+      ]),
+    ];
+
+    final plain = p.join(tmp.path, 'plain.pdf');
+    final locked = p.join(tmp.path, 'locked.pdf');
+    await ExportService.writePdf(pages, plain, 'Titel');
+    await ExportService.writePdf(pages, locked, 'Titel', password: 'geheim123');
+
+    bool hasBytes(List<int> hay, List<int> needle) {
+      outer:
+      for (var i = 0; i <= hay.length - needle.length; i++) {
+        for (var j = 0; j < needle.length; j++) {
+          if (hay[i + j] != needle[j]) continue outer;
+        }
+        return true;
+      }
+      return false;
+    }
+
+    final plainBytes = File(plain).readAsBytesSync();
+    final lockedBytes = File(locked).readAsBytesSync();
+    final jpegHead = jpegBytes.sublist(0, 32);
+    expect(hasBytes(plainBytes, jpegHead), isTrue);
+    expect(hasBytes(lockedBytes, jpegHead), isFalse, reason: 'Bild muss verschlüsselt sein');
+    final text = latin1.decode(lockedBytes, allowInvalid: true);
+    expect(text, contains('/Encrypt'));
+    expect(text, contains('/AESV3'));
+    expect(text, contains('/R 6'));
+    expect(text, isNot(contains('Titel')), reason: 'Metadaten verschlüsselt');
+  });
+
+  test('Algorithmus 2.B ist deterministisch und passwortabhängig', () {
+    final salt = Uint8List.fromList(List.generate(8, (i) => i));
+    final a = PdfAes256Encryption.hash2B(Uint8List.fromList('abc'.codeUnits), salt, null);
+    final b = PdfAes256Encryption.hash2B(Uint8List.fromList('abc'.codeUnits), salt, null);
+    final c = PdfAes256Encryption.hash2B(Uint8List.fromList('abd'.codeUnits), salt, null);
+    expect(a, hasLength(32));
+    expect(a, b);
+    expect(a, isNot(c));
   });
 }

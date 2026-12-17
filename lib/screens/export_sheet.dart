@@ -38,6 +38,12 @@ Future<void> showExportSheet(
               onTap: () => Navigator.pop(ctx, 'pdf-ocr'),
             ),
           ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Als PDF mit Passwort teilen'),
+            subtitle: const Text('AES-256 verschlüsselt'),
+            onTap: () => Navigator.pop(ctx, 'pdf-lock'),
+          ),
+          ListTile(
             leading: const Icon(Icons.image_outlined),
             title: const Text('Als JPG teilen'),
             subtitle: Text(list.length == 1 ? 'Ein Bild' : '${list.length} Bilder'),
@@ -48,14 +54,20 @@ Future<void> showExportSheet(
     ),
   );
   if (choice == null || !context.mounted) return;
-  if (choice == 'pdf' || choice == 'pdf-ocr') {
-    final searchable = choice == 'pdf-ocr';
+  if (choice == 'pdf' || choice == 'pdf-ocr' || choice == 'pdf-lock') {
+    var searchable = choice == 'pdf-ocr';
+    String? password;
+    if (choice == 'pdf-lock') {
+      final result = await _askPassword(context);
+      if (result == null || !context.mounted) return;
+      (password, searchable) = result;
+    }
     final file = await runBusy(
       context,
       searchable ? 'Text wird erkannt und PDF erstellt …' : 'PDF wird erstellt …',
       () async {
         if (searchable) await DocumentStore.instance.ensureOcr(doc, list);
-        return ExportService.buildPdf(doc, pages: list, searchable: searchable);
+        return ExportService.buildPdf(doc, pages: list, searchable: searchable, password: password);
       },
     );
     if (file != null) {
@@ -72,4 +84,76 @@ Future<void> showExportSheet(
       if (context.mounted) showSnack(context, 'Teilen fehlgeschlagen: $e');
     }
   }
+}
+
+/// Fragt Passwort (zweimal) und optional „durchsuchbar“ ab.
+Future<(String, bool)?> _askPassword(BuildContext context) {
+  final pw1 = TextEditingController();
+  final pw2 = TextEditingController();
+  var obscure = true;
+  var searchable = false;
+  String? error;
+  return showDialog<(String, bool)>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        void submit() {
+          if (pw1.text.length < 4) {
+            setState(() => error = 'Mindestens 4 Zeichen.');
+          } else if (pw1.text != pw2.text) {
+            setState(() => error = 'Die Passwörter stimmen nicht überein.');
+          } else {
+            Navigator.pop(ctx, (pw1.text, searchable));
+          }
+        }
+
+        return AlertDialog(
+          icon: const Icon(Icons.lock_outline),
+          title: const Text('PDF-Passwort'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Das PDF lässt sich nur mit diesem Passwort öffnen. '
+                  'Es wird nirgends gespeichert – bitte merken.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: pw1,
+                  autofocus: true,
+                  obscureText: obscure,
+                  decoration: InputDecoration(
+                    labelText: 'Passwort',
+                    suffixIcon: IconButton(
+                      tooltip: obscure ? 'Anzeigen' : 'Verbergen',
+                      icon: Icon(obscure ? Icons.visibility : Icons.visibility_off),
+                      onPressed: () => setState(() => obscure = !obscure),
+                    ),
+                  ),
+                ),
+                TextField(
+                  controller: pw2,
+                  obscureText: obscure,
+                  decoration: InputDecoration(labelText: 'Wiederholen', errorText: error),
+                  onSubmitted: (_) => submit(),
+                ),
+                if (OcrService.isSupported)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: searchable,
+                    onChanged: (v) => setState(() => searchable = v ?? false),
+                    title: const Text('Durchsuchbar (mit erkanntem Text)'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
+            FilledButton(onPressed: submit, child: const Text('Erstellen')),
+          ],
+        );
+      },
+    ),
+  );
 }

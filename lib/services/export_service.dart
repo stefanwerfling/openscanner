@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/document.dart';
 import '../models/ocr.dart';
 import 'document_store.dart';
+import 'pdf_encryption.dart';
 
 /// Export als PDF oder JPG und Teilen über das System-Menü.
 class ExportService {
@@ -32,6 +33,7 @@ class ExportService {
     ScanDocument doc, {
     List<ScanPage>? pages,
     bool searchable = false,
+    String? password,
   }) async {
     final store = DocumentStore.instance;
     final inputs = <PdfPageInput>[];
@@ -40,14 +42,24 @@ class ExportService {
       inputs.add(PdfPageInput(store.pageFile(doc, pg).path, ocr?.lines));
     }
     final out = p.join((await _exportDir()).path, '${safeFileName(doc.name)}.pdf');
-    await _writePdfInIsolate(inputs, out, doc.name);
+    await _writePdfInIsolate(inputs, out, doc.name, password);
     return File(out);
   }
 
   /// Schreibt die Seiten als PDF nach [outPath]. Jede Seite hat A4-Breite
   /// (bzw. -Höhe im Querformat) und das Seitenverhältnis des Bildes.
-  static Future<void> writePdf(List<PdfPageInput> pages, String outPath, String title) async {
+  /// Mit [password] wird das PDF mit AES-256 verschlüsselt und lässt sich
+  /// nur mit diesem Passwort öffnen.
+  static Future<void> writePdf(
+    List<PdfPageInput> pages,
+    String outPath,
+    String title, {
+    String? password,
+  }) async {
     final pdf = pw.Document(title: title, creator: 'OpenScanner');
+    if (password != null && password.isNotEmpty) {
+      pdf.document.encryption = PdfAes256Encryption(pdf.document, userPassword: password);
+    }
     final font = pw.Font.helvetica();
     for (final page in pages) {
       final image = pw.MemoryImage(File(page.imagePath).readAsBytesSync());
@@ -150,8 +162,12 @@ class ExportService {
 /// Startet den PDF-Export in einem Isolate. Bewusst eine Top-Level-Funktion:
 /// Eine Closure innerhalb einer Methode würde deren gesamten Kontext (z. B.
 /// den DocumentStore mit Widget-Listenern) mitschicken, was Dart ablehnt.
-Future<void> _writePdfInIsolate(List<PdfPageInput> pages, String out, String title) =>
-    Isolate.run(() => ExportService.writePdf(pages, out, title));
+Future<void> _writePdfInIsolate(
+  List<PdfPageInput> pages,
+  String out,
+  String title,
+  String? password,
+) => Isolate.run(() => ExportService.writePdf(pages, out, title, password: password));
 
 /// Eine PDF-Seite: Bild plus optional erkannte Textzeilen.
 class PdfPageInput {

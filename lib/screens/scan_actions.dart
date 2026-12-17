@@ -25,13 +25,17 @@ void _reportFailures(BuildContext context, AddPagesResult r) {
 }
 
 /// Scannt bzw. importiert Bilder und legt daraus ein neues Dokument an.
-Future<ScanDocument?> createDocumentFrom(BuildContext context, ScanSource source) async {
+Future<ScanDocument?> createDocumentFrom(
+  BuildContext context,
+  ScanSource source, {
+  String? folderId,
+}) async {
   final paths = await _acquire(context, source);
   if (paths.isEmpty || !context.mounted) return null;
   final result = await runBusy(
     context,
     'Seiten werden verarbeitet …',
-    () => DocumentStore.instance.createDocument(paths),
+    () => DocumentStore.instance.createDocument(paths, folderId: folderId),
   );
   await ScanService.cleanup();
   if (result == null || !context.mounted) return null;

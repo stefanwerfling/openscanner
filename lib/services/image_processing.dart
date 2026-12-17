@@ -53,14 +53,47 @@ Future<void> renderPageFile({
   required PageFilter filter,
   required int rotation,
   List<double>? crop,
+  List<StampSpec> stamps = const [],
   int maxSide = kMaxPageSide,
   int quality = 88,
 }) {
   return Isolate.run(() {
     var image = _loadGeometry(src, crop, rotation, maxSide);
     image = applyFilter(image, filter);
+    for (final st in stamps) {
+      image = applyStamp(image, st);
+    }
     File(dst).writeAsBytesSync(img.encodeJpg(image, quality: quality));
   });
+}
+
+/// Ein aufzulegendes Bild mit absolutem Pfad und relativer Position/Breite.
+class StampSpec {
+  const StampSpec(this.path, this.x, this.y, this.width);
+  final String path;
+  final double x;
+  final double y;
+  final double width;
+}
+
+/// Legt das (transparente) Bild aus [stamp] auf [page].
+img.Image applyStamp(img.Image page, StampSpec stamp) {
+  final decoded = img.decodeImage(File(stamp.path).readAsBytesSync());
+  if (decoded == null) return page;
+  final w = math.max(1, (stamp.width * page.width).round());
+  final h = math.max(1, (w * decoded.height / decoded.width).round());
+  final scaled = img.copyResize(
+    decoded,
+    width: w,
+    height: h,
+    interpolation: img.Interpolation.average,
+  );
+  return img.compositeImage(
+    page,
+    scaled,
+    dstX: (stamp.x * page.width).round(),
+    dstY: (stamp.y * page.height).round(),
+  );
 }
 
 /// Entzerrt das Viereck [quad] (relativ, siehe [_loadGeometry]) zu einem

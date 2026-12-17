@@ -31,9 +31,15 @@ class DocumentStore extends ChangeNotifier {
   final Directory? _rootOverride;
   final _uuid = const Uuid();
   final List<ScanDocument> _documents = [];
+  final List<ScanFolder> _folders = [];
   late Directory _root;
 
   List<ScanDocument> get documents => List.unmodifiable(_documents);
+
+  List<ScanFolder> get folders => List.unmodifiable(_folders);
+
+  List<ScanDocument> documentsIn(String? folderId) =>
+      _documents.where((d) => d.folderId == folderId).toList();
 
   File get _indexFile => File(p.join(_root.path, 'index.json'));
 
@@ -43,12 +49,18 @@ class DocumentStore extends ChangeNotifier {
         Directory(p.join((await getApplicationDocumentsDirectory()).path, 'openscanner'));
     await Directory(p.join(_root.path, 'docs')).create(recursive: true);
     _documents.clear();
+    _folders.clear();
     if (await _indexFile.exists()) {
       try {
         final data = jsonDecode(await _indexFile.readAsString()) as Map<String, dynamic>;
         _documents.addAll(
           (data['documents'] as List<dynamic>).map(
             (e) => ScanDocument.fromJson(e as Map<String, dynamic>),
+          ),
+        );
+        _folders.addAll(
+          (data['folders'] as List<dynamic>? ?? []).map(
+            (e) => ScanFolder.fromJson(e as Map<String, dynamic>),
           ),
         );
       } catch (e) {
@@ -75,7 +87,11 @@ class DocumentStore extends ChangeNotifier {
   Future<void> _save() async {
     final tmp = File('${_indexFile.path}.tmp');
     await tmp.writeAsString(
-      jsonEncode({'version': 1, 'documents': _documents.map((d) => d.toJson()).toList()}),
+      jsonEncode({
+        'version': 1,
+        'documents': _documents.map((d) => d.toJson()).toList(),
+        'folders': _folders.map((f) => f.toJson()).toList(),
+      }),
     );
     await tmp.rename(_indexFile.path);
   }
@@ -95,6 +111,7 @@ class DocumentStore extends ChangeNotifier {
   Future<(ScanDocument, AddPagesResult)> createDocument(
     List<String> imagePaths, {
     String? name,
+    String? folderId,
   }) async {
     final now = DateTime.now();
     final doc = ScanDocument(
@@ -102,6 +119,7 @@ class DocumentStore extends ChangeNotifier {
       name: name ?? defaultName(now),
       createdAt: now,
       updatedAt: now,
+      folderId: folderId,
     );
     await Directory(docDir(doc)).create(recursive: true);
     final result = await _importImages(doc, imagePaths);
@@ -188,6 +206,7 @@ class DocumentStore extends ChangeNotifier {
       filter: filter,
       rotation: rotation,
       crop: crop,
+      stamps: _stampSpecs(doc, page),
     );
     final geometryChanged = rotation != page.rotation || !listEquals(crop, page.crop);
     final old = pageFile(doc, page);
@@ -274,6 +293,7 @@ class DocumentStore extends ChangeNotifier {
   Future<void> deletePage(ScanDocument doc, ScanPage page) async {
     doc.pages.remove(page);
     await _clearOcr(doc, page);
+    await _deleteStampFiles(doc, page.stamps);
     for (final f in [pageFile(doc, page), originalFile(doc, page)]) {
       if (await f.exists()) await f.delete();
     }
@@ -290,5 +310,109 @@ class DocumentStore extends ChangeNotifier {
     final dir = Directory(docDir(doc));
     if (await dir.exists()) await dir.delete(recursive: true);
     await _commit(null);
+  }
+
+  // --- Ordner ---------------------------------------------------------------
+
+  ScanFolder? folderById(String? id) {
+    for (final f in _folders) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
+  Future<ScanFolder> createFolder(String name) async {
+    final folder = ScanFolder(
+      id: _uuid.v4(),
+      name: name.trim().isEmpty ? 'Neuer Ordner' : name.trim(),
+      createdAt: DateTime.now(),
+    );
+    _folders.add(folder);
+    await _commit(null);
+    return folder;
+  }
+
+  Future<void> renameFolder(ScanFolder folder, String name) async {
+    if (name.trim().isNotEmpty) folder.name = name.trim();
+    await _commit(null);
+  }
+
+  /// Löscht den Ordner; enthaltene Dokumente wandern auf die Hauptebene.
+  Future<void> deleteFolder(ScanFolder folder) async {
+    _folders.remove(folder);
+    for (final d in _documents) {
+      if (d.folderId == folder.id) d.folderId = null;
+    }
+    await _commit(null);
+  }
+
+  Future<void> moveDocument(ScanDocument doc, String? folderId) async {
+    doc.folderId = folderId;
+    await _commit(null);
+  }
+
+  // --- Unterschriften -------------------------------------------------------
+
+  Directory get _signatureDir => Directory(p.join(_root.path, 'signatures'));
+
+  /// Gespeicherte Unterschriften (PNG mit transparentem Hintergrund).
+  Future<List<File>> signatures() async {
+    if (!await _signatureDir.exists()) return [];
+    final files = await _signatureDir
+        .list()
+        .where((e) => e is File && e.path.endsWith('.png'))
+        .cast<File>()
+        .toList();
+    files.sort((a, b) => b.path.compareTo(a.path));
+    return files;
+  }
+
+  Future<File> saveSignature(List<int> pngBytes) async {
+    await _signatureDir.create(recursive: true);
+    final file = File(
+      p.join(_signatureDir.path, 'sig_${DateTime.now().millisecondsSinceEpoch}.png'),
+    );
+    await file.writeAsBytes(pngBytes);
+    return file;
+  }
+
+  Future<void> deleteSignature(File file) async {
+    if (await file.exists()) await file.delete();
+  }
+
+  List<StampSpec> _stampSpecs(ScanDocument doc, ScanPage page) => [
+    for (final st in page.stamps) StampSpec(p.join(docDir(doc), st.file), st.x, st.y, st.width),
+  ];
+
+  /// Legt [image] (z. B. eine Unterschrift) an die relative Position auf die
+  /// Seite. Das Bild wird ins Dokument kopiert.
+  Future<void> addStamp(
+    ScanDocument doc,
+    ScanPage page,
+    File image, {
+    required double x,
+    required double y,
+    required double width,
+  }) async {
+    final name = '${page.id}_stamp_${DateTime.now().microsecondsSinceEpoch}.png';
+    await image.copy(p.join(docDir(doc), name));
+    page.stamps.add(PageStamp(file: name, x: x, y: y, width: width));
+    await _renderPage(doc, page, page.filter, page.rotation, page.crop);
+    await _commit(doc);
+  }
+
+  Future<void> clearStamps(ScanDocument doc, ScanPage page) async {
+    final old = [...page.stamps];
+    page.stamps.clear();
+    await _renderPage(doc, page, page.filter, page.rotation, page.crop);
+    await _deleteStampFiles(doc, old);
+    await _commit(doc);
+  }
+
+  Future<void> _deleteStampFiles(ScanDocument doc, List<PageStamp> stamps) async {
+    for (final st in stamps) {
+      final f = File(p.join(docDir(doc), st.file));
+      if (await f.exists()) await f.delete();
+    }
   }
 }

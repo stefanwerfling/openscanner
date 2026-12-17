@@ -6,9 +6,10 @@
   - Bild wird nur nach ausdrücklichem Tippen auf „KI-Erkennung“ gesendet
   - Standard bleibt komplett offline (ML Kit)
   - Hintergrund: ML Kit liest Handschrift trotz Linienentfernung nur teilweise
-- [ ] Ordner für Dokumente
-- [ ] Unterschrift einfügen
 - [ ] PDF mit Passwort schützen
+  - `pdf`-Paket hat nur die abstrakte Klasse `PdfEncryption`; AES-Verschlüsselung
+    (PDF Standard Security Handler, z. B. AES-256/R6) muss selbst umgesetzt werden,
+    z. B. mit `pointycastle`. Sicherheitskritisch → gründlich testen (qpdf/pdftotext).
 - [ ] Ausweis-Modus (Vorder- und Rückseite auf einer Seite)
 
 ## Erledigt
@@ -22,3 +23,6 @@
 - [x] Erkannter Text wird pro Seite gespeichert → Volltextsuche
 - [x] Seite nachträglich zuschneiden (4 Ecken, echte Perspektivkorrektur)
 - [x] Alles oben auf dem Samsung S21 Ultra getestet (17.12.2026)
+- [x] Ordner (eine Ebene): anlegen, umbenennen, löschen, Dokumente verschieben
+- [x] Unterschrift: zeichnen, speichern, auf Seite platzieren, entfernen
+  (wird nach dem Filter eingerechnet, bleibt bei Filterwechsel erhalten)

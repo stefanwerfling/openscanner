@@ -28,7 +28,8 @@ class ScanPage {
     this.crop,
     this.ocrText,
     this.ocrFile,
-  });
+    List<PageStamp>? stamps,
+  }) : stamps = stamps ?? [];
 
   factory ScanPage.fromJson(Map<String, dynamic> json) => ScanPage(
     id: json['id'] as String,
@@ -39,6 +40,9 @@ class ScanPage {
     crop: (json['crop'] as List<dynamic>?)?.map((e) => (e as num).toDouble()).toList(),
     ocrText: json['ocrText'] as String?,
     ocrFile: json['ocrFile'] as String?,
+    stamps: (json['stamps'] as List<dynamic>? ?? [])
+        .map((e) => PageStamp.fromJson(e as Map<String, dynamic>))
+        .toList(),
   );
 
   final String id;
@@ -60,6 +64,10 @@ class ScanPage {
   /// relativ zum Dokumentverzeichnis.
   String? ocrFile;
 
+  /// Aufgelegte Bilder (z. B. Unterschriften), werden nach dem Filter
+  /// eingerechnet.
+  final List<PageStamp> stamps;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'originalFile': originalFile,
@@ -69,6 +77,7 @@ class ScanPage {
     if (crop != null) 'crop': crop,
     if (ocrText != null) 'ocrText': ocrText,
     if (ocrFile != null) 'ocrFile': ocrFile,
+    if (stamps.isNotEmpty) 'stamps': stamps.map((st) => st.toJson()).toList(),
   };
 }
 
@@ -79,6 +88,7 @@ class ScanDocument {
     required this.name,
     required this.createdAt,
     required this.updatedAt,
+    this.folderId,
     List<ScanPage>? pages,
   }) : pages = pages ?? [];
 
@@ -87,6 +97,7 @@ class ScanDocument {
     name: json['name'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String),
     updatedAt: DateTime.parse(json['updatedAt'] as String),
+    folderId: json['folderId'] as String?,
     pages: (json['pages'] as List<dynamic>? ?? [])
         .map((e) => ScanPage.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -96,6 +107,9 @@ class ScanDocument {
   String name;
   final DateTime createdAt;
   DateTime updatedAt;
+
+  /// Ordner, in dem das Dokument liegt; `null` = Hauptebene.
+  String? folderId;
   final List<ScanPage> pages;
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +117,49 @@ class ScanDocument {
     'name': name,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
+    if (folderId != null) 'folderId': folderId,
     'pages': pages.map((p) => p.toJson()).toList(),
   };
+}
+
+/// Ein Ordner zum Gruppieren von Dokumenten (eine Ebene).
+class ScanFolder {
+  ScanFolder({required this.id, required this.name, required this.createdAt});
+
+  factory ScanFolder.fromJson(Map<String, dynamic> json) => ScanFolder(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    createdAt: DateTime.parse(json['createdAt'] as String),
+  );
+
+  final String id;
+  String name;
+  final DateTime createdAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'createdAt': createdAt.toIso8601String(),
+  };
+}
+
+/// Ein auf die Seite gelegtes Bild (z. B. eine Unterschrift). Position und
+/// Breite sind relativ (0–1) zur fertigen Seite; die Höhe ergibt sich aus
+/// dem Seitenverhältnis des Bildes. [file] ist relativ zum Dokumentverzeichnis.
+class PageStamp {
+  const PageStamp({required this.file, required this.x, required this.y, required this.width});
+
+  factory PageStamp.fromJson(Map<String, dynamic> json) => PageStamp(
+    file: json['file'] as String,
+    x: (json['x'] as num).toDouble(),
+    y: (json['y'] as num).toDouble(),
+    width: (json['w'] as num).toDouble(),
+  );
+
+  final String file;
+  final double x;
+  final double y;
+  final double width;
+
+  Map<String, dynamic> toJson() => {'file': file, 'x': x, 'y': y, 'w': width};
 }

@@ -206,4 +206,67 @@ void main() {
       expect(out.getPixel(x, y).r, lessThan(60), reason: 'Ecke ($x, $y)');
     }
   });
+
+  test('Ordner: anlegen, verschieben, neu laden, löschen', () async {
+    final tmp = await Directory.systemTemp.createTemp('openscanner_folders');
+    addTearDown(() => tmp.delete(recursive: true));
+    final srcPath = p.join(tmp.path, 'input.jpg');
+    File(srcPath).writeAsBytesSync(img.encodeJpg(_fakeScan(w: 60, h: 80)));
+    final root = Directory(p.join(tmp.path, 'store'));
+
+    final store = DocumentStore(root: root);
+    await store.init();
+    final folder = await store.createFolder('Rechnungen');
+    final (inFolder, _) = await store.createDocument([srcPath], folderId: folder.id);
+    final (atRoot, _) = await store.createDocument([srcPath]);
+    expect(store.documentsIn(folder.id), [inFolder]);
+    expect(store.documentsIn(null), [atRoot]);
+
+    await store.moveDocument(atRoot, folder.id);
+    final reloaded = DocumentStore(root: root);
+    await reloaded.init();
+    expect(reloaded.folders.single.name, 'Rechnungen');
+    expect(reloaded.documentsIn(folder.id), hasLength(2));
+
+    await reloaded.deleteFolder(reloaded.folders.single);
+    expect(reloaded.folders, isEmpty);
+    expect(reloaded.documentsIn(null), hasLength(2), reason: 'Dokumente bleiben erhalten');
+  });
+
+  test(
+    'Unterschrift wird eingerechnet, bleibt bei Filterwechsel und lässt sich entfernen',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('openscanner_sign');
+      addTearDown(() => tmp.delete(recursive: true));
+      // Weiße Seite 400×400.
+      final srcPath = p.join(tmp.path, 'page.jpg');
+      File(srcPath).writeAsBytesSync(
+        img.encodeJpg(img.Image(width: 400, height: 400)..clear(img.ColorRgb8(255, 255, 255))),
+      );
+      // "Unterschrift": 100×50, links transparent, rechts schwarz.
+      final sig = img.Image(width: 100, height: 50, numChannels: 4);
+      img.fillRect(sig, x1: 50, y1: 0, x2: 99, y2: 49, color: img.ColorRgba8(0, 0, 0, 255));
+      final store = DocumentStore(root: Directory(p.join(tmp.path, 'store')));
+      await store.init();
+      final sigFile = await store.saveSignature(img.encodePng(sig));
+      expect(await store.signatures(), hasLength(1));
+
+      final (doc, _) = await store.createDocument([srcPath]);
+      final page = doc.pages.single;
+      // Auf halbe Seitenbreite bei (0.25, 0.5): belegt x 100–300, y 200–300.
+      await store.addStamp(doc, page, sigFile, x: 0.25, y: 0.5, width: 0.5);
+      img.Image rendered() => img.decodeJpg(store.pageFile(doc, page).readAsBytesSync())!;
+      var out = rendered();
+      expect(out.getPixel(150, 250).r, greaterThan(230), reason: 'transparenter Teil');
+      expect(out.getPixel(250, 250).r, lessThan(40), reason: 'schwarzer Teil');
+      expect(out.getPixel(250, 150).r, greaterThan(230), reason: 'außerhalb');
+
+      await store.updatePage(doc, page, filter: PageFilter.grayscale);
+      expect(rendered().getPixel(250, 250).r, lessThan(40), reason: 'bleibt nach Filterwechsel');
+
+      await store.clearStamps(doc, page);
+      expect(rendered().getPixel(250, 250).r, greaterThan(230));
+      expect(page.stamps, isEmpty);
+    },
+  );
 }

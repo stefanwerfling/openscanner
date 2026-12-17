@@ -1,11 +1,8 @@
 # OpenScanner – Aufgaben
 
 ## Geplant
-- [ ] **Optionale KI-Texterkennung für Handschrift** (z. B. Claude über die Anthropic-API)
-  - Nur mit eigenem API-Schlüssel, den der Nutzer in den Einstellungen hinterlegt
-  - Bild wird nur nach ausdrücklichem Tippen auf „KI-Erkennung“ gesendet
-  - Standard bleibt komplett offline (ML Kit)
-  - Hintergrund: ML Kit liest Handschrift trotz Linienentfernung nur teilweise
+- (derzeit nichts offen)
+
 ## Erledigt
 - [x] Scannen mit Kantenerkennung (ML Kit / VisionKit), Galerie-Import
 - [x] Dokumentenliste mit Suche und Sortierung
@@ -25,3 +22,7 @@
 - [x] PDF mit Passwort: AES-256 (ISO 32000-2, R6) mit pointycastle;
   geprüft mit qpdf/pikepdf und poppler (falsches Passwort abgelehnt,
   Bild bitgenau, keine Klartext-Reste, auch auf dem Gerät)
+- [x] Optionale KI-Texterkennung über OpenAI (oder OpenAI-kompatiblen Server):
+  Schlüssel im Android-Keystore/iOS-Schlüsselbund, Zustimmung vor dem Senden,
+  Ergebnis pro Seite gespeichert und durchsuchbar.
+  Hinweis: Linux-Desktop-Build braucht `libsecret-1-dev`.

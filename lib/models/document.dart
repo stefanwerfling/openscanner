@@ -28,6 +28,7 @@ class ScanPage {
     this.crop,
     this.ocrText,
     this.ocrFile,
+    this.aiText,
     List<PageStamp>? stamps,
   }) : stamps = stamps ?? [];
 
@@ -40,6 +41,7 @@ class ScanPage {
     crop: (json['crop'] as List<dynamic>?)?.map((e) => (e as num).toDouble()).toList(),
     ocrText: json['ocrText'] as String?,
     ocrFile: json['ocrFile'] as String?,
+    aiText: json['aiText'] as String?,
     stamps: (json['stamps'] as List<dynamic>? ?? [])
         .map((e) => PageStamp.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -64,6 +66,9 @@ class ScanPage {
   /// relativ zum Dokumentverzeichnis.
   String? ocrFile;
 
+  /// Text aus der (optionalen) KI-Erkennung.
+  String? aiText;
+
   /// Aufgelegte Bilder (z. B. Unterschriften), werden nach dem Filter
   /// eingerechnet.
   final List<PageStamp> stamps;
@@ -77,6 +82,7 @@ class ScanPage {
     if (crop != null) 'crop': crop,
     if (ocrText != null) 'ocrText': ocrText,
     if (ocrFile != null) 'ocrFile': ocrFile,
+    if (aiText != null) 'aiText': aiText,
     if (stamps.isNotEmpty) 'stamps': stamps.map((st) => st.toJson()).toList(),
   };
 }

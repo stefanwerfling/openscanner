@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 import 'document_screen.dart';
 import 'export_sheet.dart';
 import 'scan_actions.dart';
+import 'settings_screen.dart';
 
 enum _Sort { newest, oldest, name }
 
@@ -53,7 +54,11 @@ class _HomeScreenState extends State<HomeScreen> {
           (d) =>
               query.isEmpty ||
               d.name.toLowerCase().contains(query) ||
-              d.pages.any((pg) => pg.ocrText?.toLowerCase().contains(query) ?? false),
+              d.pages.any(
+                (pg) =>
+                    (pg.ocrText?.toLowerCase().contains(query) ?? false) ||
+                    (pg.aiText?.toLowerCase().contains(query) ?? false),
+              ),
         )
         .toList();
     switch (_sort) {
@@ -214,6 +219,11 @@ class _HomeScreenState extends State<HomeScreen> {
             onSelected: (v) {
               if (v is _Sort) {
                 setState(() => _sort = v);
+              } else if (v == 'settings') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+                );
               } else if (v == 'about') {
                 _showAbout();
               } else if (v == 'newFolder') {
@@ -247,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const PopupMenuItem(value: 'renameFolder', child: Text('Ordner umbenennen')),
                 const PopupMenuItem(value: 'deleteFolder', child: Text('Ordner löschen')),
               ],
+              const PopupMenuItem(value: 'settings', child: Text('Einstellungen')),
               const PopupMenuItem(value: 'about', child: Text('Über OpenScanner')),
             ],
           ),

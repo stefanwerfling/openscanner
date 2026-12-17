@@ -8,6 +8,9 @@ import 'package:openscanner/models/document.dart';
 import 'package:openscanner/models/ocr.dart';
 import 'package:openscanner/services/document_store.dart';
 import 'package:openscanner/services/export_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:openscanner/services/ai_ocr_service.dart';
 import 'package:openscanner/services/image_processing.dart';
 import 'package:openscanner/services/pdf_encryption.dart';
 import 'package:path/path.dart' as p;
@@ -359,5 +362,138 @@ void main() {
     expect(a, hasLength(32));
     expect(a, b);
     expect(a, isNot(c));
+  });
+
+  group('KI-Texterkennung', () {
+    late Directory tmp;
+    late File image;
+    setUp(() async {
+      tmp = await Directory.systemTemp.createTemp('openscanner_ai');
+      image = File(p.join(tmp.path, 'p.jpg'))
+        ..writeAsBytesSync(img.encodeJpg(_fakeScan(w: 40, h: 60)));
+    });
+    tearDown(() => tmp.delete(recursive: true));
+
+    test('sendet Bild, Modell und Schlüssel und liest die Antwort', () async {
+      late http.Request sent;
+      final client = MockClient((req) async {
+        sent = req;
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'role': 'assistant', 'content': '  Zustimmen\n• Aus meiner Sicht …  '},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final text = await AiOcrService.transcribe(
+        image,
+        settings: AiSettings(baseUrl: 'https://example.test/v1/', model: 'test-model'),
+        key: 'sk-geheim',
+        client: client,
+      );
+      expect(text, 'Zustimmen\n• Aus meiner Sicht …');
+      expect(sent.url.toString(), 'https://example.test/v1/chat/completions');
+      expect(sent.headers['Authorization'], 'Bearer sk-geheim');
+      final body = jsonDecode(sent.body) as Map<String, dynamic>;
+      expect(body['model'], 'test-model');
+      final content = (body['messages'] as List).first['content'] as List;
+      final url = content[1]['image_url']['url'] as String;
+      expect(url, startsWith('data:image/jpeg;base64,'));
+      expect(base64Decode(url.split(',').last), image.readAsBytesSync());
+    });
+
+    test('ohne Schlüssel kein Authorization-Header (lokaler Server)', () async {
+      late http.Request sent;
+      final client = MockClient((req) async {
+        sent = req;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'b'},
+              {'id': 'a'},
+            ],
+          }),
+          200,
+        );
+      });
+      final models = await AiOcrService.listModels(
+        baseUrl: 'http://localhost:11434/v1',
+        key: null,
+        client: client,
+      );
+      expect(models, ['a', 'b']);
+      expect(sent.headers.containsKey('Authorization'), isFalse);
+    });
+
+    test('verständliche Fehlermeldungen', () async {
+      Future<String> errorFor(int code, String body) async {
+        try {
+          await AiOcrService.transcribe(
+            image,
+            settings: AiSettings(),
+            key: 'x',
+            client: MockClient((_) async => http.Response(body, code)),
+          );
+        } on AiOcrException catch (e) {
+          return e.message;
+        }
+        fail('keine Ausnahme');
+      }
+
+      expect(
+        await errorFor(
+          401,
+          jsonEncode({
+            'error': {'message': 'Incorrect API key'},
+          }),
+        ),
+        allOf(contains('Schlüssel ungültig'), contains('Incorrect API key')),
+      );
+      expect(await errorFor(429, '{}'), contains('Rate-Limit'));
+      expect(await errorFor(500, 'kaputt'), contains('500'));
+    });
+
+    test('Antwortformate', () {
+      expect(
+        AiOcrService.parseCompletion(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': [
+                    {'type': 'text', 'text': 'A'},
+                    {'type': 'text', 'text': 'B'},
+                  ],
+                },
+              },
+            ],
+          }),
+        ),
+        'AB',
+      );
+      expect(
+        () => AiOcrService.parseCompletion(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': null, 'refusal': 'Nein.'},
+              },
+            ],
+          }),
+        ),
+        throwsA(isA<AiOcrException>().having((e) => e.message, 'message', 'Nein.')),
+      );
+    });
+
+    test('KI-Text bleibt im Index erhalten', () {
+      final page = ScanPage(id: 'x', originalFile: 'o.jpg', renderedFile: 'r.jpg', aiText: 'Hallo');
+      final back = ScanPage.fromJson(jsonDecode(jsonEncode(page.toJson())) as Map<String, dynamic>);
+      expect(back.aiText, 'Hallo');
+    });
   });
 }

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/document.dart';
 import '../models/ocr.dart';
+import 'ai_ocr_service.dart';
 import 'image_processing.dart';
 import 'ocr_service.dart';
 
@@ -272,11 +273,54 @@ class DocumentStore extends ChangeNotifier {
     return results.cast<PageOcr>();
   }
 
+  /// KI-Texterkennung für [pages]. Vorhandene Ergebnisse werden
+  /// wiederverwendet (außer bei [force]). Gesendet wird das Original mit
+  /// Zuschnitt und Drehung, ohne Filter, auf 2048 px verkleinert.
+  Future<List<String>> ensureAiText(
+    ScanDocument doc,
+    List<ScanPage> pages, {
+    required AiSettings settings,
+    required String? key,
+    bool force = false,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final tmp = await getTemporaryDirectory();
+    final results = <String>[];
+    for (var i = 0; i < pages.length; i++) {
+      final page = pages[i];
+      if (!force && page.aiText != null) {
+        results.add(page.aiText!);
+      } else {
+        final img = File(p.join(tmp.path, 'ai_${page.id}.jpg'));
+        try {
+          await renderPageFile(
+            src: originalFile(doc, page).path,
+            dst: img.path,
+            filter: PageFilter.original,
+            rotation: page.rotation,
+            crop: page.crop,
+            maxSide: 2048,
+            quality: 85,
+          );
+          final text = await AiOcrService.transcribe(img, settings: settings, key: key);
+          page.aiText = text;
+          await _commit(null);
+          results.add(text);
+        } finally {
+          if (await img.exists()) await img.delete();
+        }
+      }
+      onProgress?.call(i + 1, pages.length);
+    }
+    return results;
+  }
+
   Future<void> _clearOcr(ScanDocument doc, ScanPage page) async {
     final name = page.ocrFile;
     page
       ..ocrFile = null
-      ..ocrText = null;
+      ..ocrText = null
+      ..aiText = null;
     if (name != null) {
       final file = File(p.join(docDir(doc), name));
       if (await file.exists()) await file.delete();

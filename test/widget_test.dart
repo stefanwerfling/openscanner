@@ -18,6 +18,7 @@ import 'package:openscanner/services/image_processing.dart';
 import 'package:openscanner/services/ocr_service.dart';
 import 'package:openscanner/services/page_detector.dart';
 import 'package:openscanner/services/pdf_encryption.dart';
+import 'package:openscanner/services/steady_tracker.dart';
 import 'package:path/path.dart' as p;
 
 /// Simulated document photo: paper with a brightness gradient (shadow)
@@ -663,6 +664,48 @@ void main() {
           expect((found!.quad[i] - quad[i]).abs(), lessThan(0.02), reason: '$name, coordinate $i');
         }
       }
+    });
+
+    group('steady tracker', () {
+      const base = [0.2, 0.2, 0.8, 0.2, 0.8, 0.8, 0.2, 0.8];
+      final t0 = DateTime(2026);
+      DateTime at(int ms) => t0.add(Duration(milliseconds: ms));
+      List<double> shifted(double dx, double dy) => [
+        for (var i = 0; i < 8; i++) base[i] + (i.isEven ? dx : dy),
+      ];
+
+      test('shaky hands (±2.5 % jitter) still trigger after 0.4 s', () {
+        final t = SteadyTracker();
+        final r = math.Random(3);
+        var progress = 0.0;
+        for (var ms = 0; ms <= 400; ms += 100) {
+          final jitter = shifted((r.nextDouble() - 0.5) * 0.05, (r.nextDouble() - 0.5) * 0.05);
+          progress = t.update(jitter, at(ms));
+        }
+        expect(progress, 1);
+      });
+
+      test('a real movement starts over', () {
+        final t = SteadyTracker();
+        t.update(base, at(0));
+        t.update(base, at(300));
+        expect(t.update(shifted(0.08, 0), at(350)), 0);
+        expect(t.isSteady(at(700)), isFalse);
+        expect(t.isSteady(at(750)), isTrue);
+      });
+
+      test('up to two missed frames are ignored, a third resets', () {
+        final t = SteadyTracker();
+        t.update(base, at(0));
+        t.update(null, at(100));
+        t.update(null, at(200));
+        expect(t.update(base, at(400)), 1);
+        t.reset();
+        t.update(base, at(0));
+        t.update(null, at(100));
+        t.update(null, at(200));
+        expect(t.update(null, at(300)), 0);
+      });
     });
 
     test('no sheet → no detection', () {

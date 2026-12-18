@@ -16,6 +16,7 @@ import '../models/document.dart';
 import '../services/image_processing.dart';
 import '../services/ocr_service.dart';
 import '../services/page_detector.dart';
+import '../services/steady_tracker.dart';
 import '../widgets/common.dart';
 
 /// A captured page: photo and detected crop.
@@ -40,8 +41,6 @@ class LiveScanScreen extends StatefulWidget {
 }
 
 // Thresholds for the live logic.
-const _stableTime = Duration(milliseconds: 700);
-const _maxMovement = 0.02; // relative corner movement between two frames
 const _liveDuplicate = 0.88; // signature similarity: "already scanned"
 const _pageChanged = 0.7; // below this the sheet counts as changed
 const _lostFramesToRearm = 4;
@@ -68,8 +67,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
   // Live detection
   bool _frameBusy = false;
   List<double>? _quad;
-  List<double>? _lastQuad;
-  DateTime? _stableSince;
+  final _steady = SteadyTracker();
   double _stableProgress = 0;
   int _lostFrames = 0;
   int? _liveDupOf;
@@ -211,10 +209,11 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
         _armed = true;
         _quad = null;
       }
-      _lastQuad = null;
-      _stableSince = null;
+      // Single frames without a detection (motion blur) do not interrupt
+      // the steady period, see SteadyTracker.maxMissed.
+      final progress = _steady.update(null, now);
       _liveDupOf = null;
-      setState(() => _stableProgress = 0);
+      setState(() => _stableProgress = _armed ? progress : 0);
       return;
     }
     _lostFrames = 0;
@@ -222,13 +221,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     if (!_armed && sig != null && _lastCaptureSig != null) {
       if (signatureSimilarity(sig, _lastCaptureSig!) < _pageChanged) _armed = true;
     }
-    final moved = _lastQuad == null ? 1.0 : _maxDelta(quad, _lastQuad!);
-    _lastQuad = quad;
-    if (moved > _maxMovement) {
-      _stableSince = now;
-    } else {
-      _stableSince ??= now;
-    }
+    final progress = _steady.update(quad, now);
 
     int? dupOf;
     if (_armed && sig != null) {
@@ -240,8 +233,6 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
         }
       }
     }
-    final stableFor = now.difference(_stableSince!);
-    final progress = (stableFor.inMilliseconds / _stableTime.inMilliseconds).clamp(0.0, 1.0);
     setState(() {
       _quad = quad;
       _liveDupOf = dupOf;
@@ -251,18 +242,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
         _armed &&
         dupOf == null &&
         !_capturing &&
-        stableFor >= _stableTime &&
+        progress >= 1 &&
         _captures.length < widget.maxPages) {
       _capture(quad: quad, sig: sig, aspect: aspect);
     }
-  }
-
-  static double _maxDelta(List<double> a, List<double> b) {
-    var m = 0.0;
-    for (var i = 0; i < 8; i++) {
-      m = math.max(m, (a[i] - b[i]).abs());
-    }
-    return m;
   }
 
   // --- Capture ----------------------------------------------------------------
@@ -293,7 +276,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       final cap = _Capture(file.path, quad, sig, aspect ?? 0);
       _armed = false;
       _lastCaptureSig = sig;
-      _stableSince = null;
+      _steady.reset();
       setState(() {
         _captures.add(cap);
         _stableProgress = 0;

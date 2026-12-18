@@ -6,16 +6,37 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Fehler der KI-Texterkennung mit verständlicher Meldung.
-class AiOcrException implements Exception {
-  const AiOcrException(this.message);
-  final String message;
-
-  @override
-  String toString() => message;
+/// Kinds of AI text recognition errors; the UI shows a localized message.
+enum AiOcrError {
+  noConnection,
+  connection,
+  emptyResponse,
+  noText,
+  unauthorized,
+  forbidden,
+  notFound,
+  rateLimited,
+  server,
+  request,
 }
 
-/// Einstellungen für die KI-Texterkennung (ohne den Schlüssel selbst).
+/// Error of the AI text recognition. [detail] is extra information from the
+/// server (e.g. its error message), [statusCode] the HTTP status.
+class AiOcrException implements Exception {
+  const AiOcrException(this.kind, {this.statusCode, this.detail});
+
+  final AiOcrError kind;
+  final int? statusCode;
+  final String? detail;
+
+  @override
+  String toString() => [
+    'AiOcrException(${kind.name}${statusCode == null ? '' : ', $statusCode'})',
+    ?detail,
+  ].join(': ');
+}
+
+/// Settings for the AI text recognition (without the key itself).
 class AiSettings {
   AiSettings({this.baseUrl = defaultBaseUrl, this.model = defaultModel, this.consentGiven = false});
 
@@ -31,7 +52,7 @@ class AiSettings {
   String baseUrl;
   String model;
 
-  /// Nutzer hat zugestimmt, dass Seitenbilder gesendet werden dürfen.
+  /// The user agreed that page images may be sent.
   bool consentGiven;
 
   String get host => Uri.tryParse(baseUrl)?.host ?? baseUrl;
@@ -43,12 +64,11 @@ class AiSettings {
   };
 }
 
-/// Texterkennung über eine OpenAI-kompatible API (OpenAI, aber z. B. auch
-/// Ollama oder LM Studio). Wird nur auf ausdrücklichen Wunsch genutzt.
+/// Text recognition via an OpenAI-compatible API (OpenAI, but also e.g.
+/// Ollama or LM Studio). Only used when explicitly requested.
 ///
-/// Der API-Schlüssel liegt im sicheren Speicher des Betriebssystems
-/// (Android: Keystore, iOS: Schlüsselbund), die übrigen Einstellungen in
-/// einer JSON-Datei.
+/// The API key is kept in the operating system's secure storage
+/// (Android: Keystore, iOS: Keychain), the other settings in a JSON file.
 class AiOcrService {
   AiOcrService._();
 
@@ -57,12 +77,12 @@ class AiOcrService {
   static const _timeout = Duration(seconds: 180);
 
   static const prompt =
-      'Transkribiere den gesamten Text auf diesem Bild exakt, auch handschriftlichen Text. '
-      'Behalte Zeilenumbrüche, Absätze und Aufzählungen bei. Korrigiere keine Rechtschreibung '
-      'und übersetze nichts. Markiere unleserliche Stellen mit [?]. '
-      'Gib ausschließlich den transkribierten Text aus, ohne Einleitung oder Kommentar.';
+      'Transcribe all text in this image exactly, including handwritten text. '
+      'Keep line breaks, paragraphs and lists. Do not correct spelling and do not '
+      'translate anything. Mark illegible parts with [?]. '
+      'Output only the transcribed text, without introduction or comment.';
 
-  // --- Schlüssel ------------------------------------------------------------
+  // --- Key ------------------------------------------------------------------
 
   static Future<String?> apiKey() async {
     final key = await _storage.read(key: _keyName);
@@ -73,7 +93,7 @@ class AiOcrService {
 
   static Future<void> deleteApiKey() => _storage.delete(key: _keyName);
 
-  // --- Einstellungen --------------------------------------------------------
+  // --- Settings -------------------------------------------------------------
 
   static Future<File> _settingsFile() async =>
       File(p.join((await getApplicationSupportDirectory()).path, 'ai_settings.json'));
@@ -106,7 +126,7 @@ class AiOcrService {
     if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
   };
 
-  /// Liefert die IDs der verfügbaren Modelle (prüft zugleich den Schlüssel).
+  /// Returns the IDs of the available models (also verifies the key).
   static Future<List<String>> listModels({
     required String baseUrl,
     required String? key,
@@ -126,13 +146,13 @@ class AiOcrService {
             ..sort();
       return ids;
     } on SocketException {
-      throw const AiOcrException('Keine Verbindung zum Server.');
+      throw const AiOcrException(AiOcrError.noConnection);
     } finally {
       if (client == null) c.close();
     }
   }
 
-  /// Sendet das JPEG [image] und gibt den erkannten Text zurück.
+  /// Sends the JPEG [image] and returns the recognized text.
   static Future<String> transcribe(
     File image, {
     required AiSettings settings,
@@ -163,33 +183,33 @@ class AiOcrService {
       _check(res);
       return parseCompletion(utf8.decode(res.bodyBytes));
     } on SocketException {
-      throw const AiOcrException('Keine Verbindung zum Server.');
+      throw const AiOcrException(AiOcrError.noConnection);
     } on http.ClientException catch (e) {
-      throw AiOcrException('Verbindungsfehler: ${e.message}');
+      throw AiOcrException(AiOcrError.connection, detail: e.message);
     } finally {
       if (client == null) c.close();
     }
   }
 
-  /// Liest den Text aus einer Chat-Completions-Antwort.
+  /// Extracts the text from a chat completions response.
   static String parseCompletion(String body) {
     final data = jsonDecode(body) as Map<String, dynamic>;
     final choices = data['choices'] as List<dynamic>?;
     if (choices == null || choices.isEmpty) {
-      throw const AiOcrException('Leere Antwort vom Server.');
+      throw const AiOcrException(AiOcrError.emptyResponse);
     }
     final message = (choices.first as Map<String, dynamic>)['message'] as Map<String, dynamic>?;
     final content = message?['content'];
     final text = switch (content) {
       final String s => s,
-      // Manche Server liefern den Inhalt als Liste von Teilen.
+      // Some servers return the content as a list of parts.
       final List<dynamic> parts =>
         parts.whereType<Map<String, dynamic>>().map((e) => e['text'] as String? ?? '').join(),
       _ => '',
     };
     if (text.trim().isEmpty) {
       final refusal = message?['refusal'] as String?;
-      throw AiOcrException(refusal ?? 'Das Modell hat keinen Text geliefert.');
+      throw AiOcrException(AiOcrError.noText, detail: refusal);
     }
     return text.trim();
   }
@@ -201,14 +221,14 @@ class AiOcrService {
       final err = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['error'];
       detail = err is Map<String, dynamic> ? err['message'] as String? : err?.toString();
     } catch (_) {}
-    final msg = switch (res.statusCode) {
-      401 => 'API-Schlüssel ungültig oder fehlt.',
-      403 => 'Kein Zugriff auf dieses Modell bzw. diese Funktion.',
-      404 => 'Modell oder Adresse nicht gefunden – Einstellungen prüfen.',
-      429 => 'Rate-Limit erreicht oder Guthaben aufgebraucht.',
-      >= 500 => 'Der Server hat einen Fehler gemeldet (${res.statusCode}).',
-      _ => 'Anfrage fehlgeschlagen (${res.statusCode}).',
+    final kind = switch (res.statusCode) {
+      401 => AiOcrError.unauthorized,
+      403 => AiOcrError.forbidden,
+      404 => AiOcrError.notFound,
+      429 => AiOcrError.rateLimited,
+      >= 500 => AiOcrError.server,
+      _ => AiOcrError.request,
     };
-    throw AiOcrException(detail == null ? msg : '$msg\n$detail');
+    throw AiOcrException(kind, statusCode: res.statusCode, detail: detail);
   }
 }

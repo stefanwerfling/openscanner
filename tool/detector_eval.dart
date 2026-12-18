@@ -1,6 +1,6 @@
 // ignore_for_file: avoid_print
-// Kalibrierung der Seitenerkennung mit synthetischen Szenen:
-// dart run tool/detector_eval.dart [ausgabeordner]
+// Calibration of the page detection with synthetic scenes:
+// dart run tool/detector_eval.dart [output_dir]
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -9,30 +9,30 @@ import 'package:openscanner/services/image_processing.dart';
 import 'package:openscanner/services/page_detector.dart';
 
 const words = [
-  'Rechnung',
-  'Betrag',
-  'Datum',
-  'Kunde',
-  'Vertrag',
-  'Seite',
-  'Summe',
+  'Invoice',
+  'Amount',
+  'Date',
+  'Customer',
+  'Contract',
+  'Page',
+  'Total',
   'Euro',
-  'Anschrift',
-  'Konto',
-  'Bitte',
-  'zahlen',
-  'innerhalb',
-  'Tagen',
-  'Hinweis',
-  'Bestellung',
-  'Lieferung',
-  'Artikel',
-  'Menge',
-  'Preis',
-  'Steuer',
-  'gesamt',
-  'Kontakt',
-  'Telefon',
+  'Address',
+  'Account',
+  'Please',
+  'pay',
+  'within',
+  'days',
+  'Note',
+  'Order',
+  'Delivery',
+  'Item',
+  'Quantity',
+  'Price',
+  'Tax',
+  'overall',
+  'Contact',
+  'Phone',
 ];
 
 img.Image makePage(int seed) {
@@ -40,7 +40,7 @@ img.Image makePage(int seed) {
   final page = img.Image(width: 620, height: 877)..clear(img.ColorRgb8(250, 250, 245));
   for (var y = 60; y < 820; y += 34) {
     var x = 50;
-    if (r.nextDouble() < 0.15) continue; // Leerzeile
+    if (r.nextDouble() < 0.15) continue; // empty line
     while (x < 520) {
       final w = words[r.nextInt(words.length)];
       img.drawString(page, w, font: img.arial24, x: x, y: y, color: img.ColorRgb8(20, 20, 20));
@@ -50,7 +50,7 @@ img.Image makePage(int seed) {
   return page;
 }
 
-/// Setzt [page] perspektivisch in eine Szene; [quad] relativ.
+/// Places [page] into a scene with perspective; [quad] is relative.
 img.Image scene(
   img.Image page,
   List<double> quad, {
@@ -81,7 +81,7 @@ img.Image scene(
         G = p.g * shade;
         B = p.b * shade;
       } else {
-        // Holztisch-artiger Hintergrund
+        // Wooden-table-like background
         final t = 90 + 25 * math.sin(x / 17 + y / 90) + r.nextInt(12);
         R = t * 0.9;
         G = t * 0.65;
@@ -128,8 +128,8 @@ void main(List<String> args) {
       final errLive = dLive == null ? double.nan : maxCornerErr(dLive, quads[q]);
       final errStill = dStill == null ? double.nan : maxCornerErr(dStill, quads[q]);
       print(
-        'Seite $p Lage $q: live ${errLive.toStringAsFixed(3)} (${tLive}ms) '
-        'foto ${errStill.toStringAsFixed(3)}',
+        'Page $p pose $q: live ${errLive.toStringAsFixed(3)} (${tLive}ms) '
+        'photo ${errStill.toStringAsFixed(3)}',
       );
       if (dStill != null) sigs['$p/$q'] = PageFingerprint(pageSignature(still, dStill));
     }
@@ -146,9 +146,9 @@ void main(List<String> args) {
   String stats(List<double> l) => l.isEmpty
       ? '-'
       : 'min ${l.reduce(math.min).toStringAsFixed(3)} max ${l.reduce(math.max).toStringAsFixed(3)}';
-  print('Gleiche Seite: ${stats(same)}');
-  print('Andere Seite:  ${stats(diff)}');
-  // Leere Szene / reiner Hintergrund
+  print('Same page:      ${stats(same)}');
+  print('Different page: ${stats(diff)}');
+  // Empty scene / background only
   final empty = scene(img.Image(width: 2, height: 2), [
     0,
     0,
@@ -159,5 +159,5 @@ void main(List<String> args) {
     0,
     0.001,
   ], seed: 99);
-  print('Leere Szene erkannt: ${detectPage(grayFromImage(empty, targetLong: 240)) != null}');
+  print('Empty scene detected: ${detectPage(grayFromImage(empty, targetLong: 240)) != null}');
 }

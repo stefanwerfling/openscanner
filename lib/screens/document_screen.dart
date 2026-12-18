@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/document_store.dart';
 import '../services/ocr_service.dart';
@@ -20,15 +21,15 @@ class DocumentScreen extends StatelessWidget {
   DocumentStore get _store => DocumentStore.instance;
 
   Future<void> _rename(BuildContext context) async {
-    final name = await promptText(context, title: 'Umbenennen', initial: document.name);
+    final name = await promptText(context, title: context.l10n.rename, initial: document.name);
     if (name != null) await _store.rename(document, name);
   }
 
   Future<void> _delete(BuildContext context) async {
     final ok = await confirm(
       context,
-      title: 'Dokument löschen?',
-      message: '„${document.name}“ wird mit allen Seiten endgültig gelöscht.',
+      title: context.l10n.deleteDocumentTitle,
+      message: context.l10n.deleteDocumentMessage(document.name),
     );
     if (!ok) return;
     await _store.deleteDocument(document);
@@ -58,6 +59,7 @@ class DocumentScreen extends StatelessWidget {
       listenable: _store,
       builder: (context, _) {
         final pages = document.pages;
+        final l10n = context.l10n;
         return Scaffold(
           appBar: AppBar(
             title: GestureDetector(
@@ -66,12 +68,12 @@ class DocumentScreen extends StatelessWidget {
             ),
             actions: [
               IconButton(
-                tooltip: 'Umbenennen',
+                tooltip: l10n.rename,
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => _rename(context),
               ),
               IconButton(
-                tooltip: 'Teilen',
+                tooltip: l10n.share,
                 icon: const Icon(Icons.share_outlined),
                 onPressed: () => showExportSheet(context, document),
               ),
@@ -80,21 +82,21 @@ class DocumentScreen extends StatelessWidget {
                   if (v == 'delete') _delete(context);
                   if (v == 'filter') _applyFilterToAll(context);
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'filter', child: Text('Filter für alle Seiten')),
-                  PopupMenuItem(value: 'delete', child: Text('Dokument löschen')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'filter', child: Text(l10n.filterAllPages)),
+                  PopupMenuItem(value: 'delete', child: Text(l10n.deleteDocument)),
                 ],
               ),
             ],
           ),
           body: pages.isEmpty
-              ? const Center(child: Text('Keine Seiten. Füge über die Leiste unten welche hinzu.'))
+              ? Center(child: Text(l10n.noPagesHint))
               : Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Text(
-                        '${pages.length} Seite(n) · Lange drücken und ziehen zum Sortieren',
+                        l10n.pagesReorderHint(pages.length),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -110,23 +112,23 @@ class DocumentScreen extends StatelessWidget {
                 if (ScanService.cameraSupported)
                   _BarAction(
                     icon: Icons.add_a_photo_outlined,
-                    label: 'Scannen',
+                    label: l10n.scan,
                     onTap: () => addPagesTo(context, document, ScanSource.camera),
                   ),
                 _BarAction(
                   icon: Icons.photo_library_outlined,
-                  label: 'Importieren',
+                  label: l10n.importAction,
                   onTap: () => addPagesTo(context, document, ScanSource.gallery),
                 ),
                 if (OcrService.isSupported)
                   _BarAction(
                     icon: Icons.text_snippet_outlined,
-                    label: 'Text',
+                    label: l10n.textAction,
                     onTap: () => _ocr(context),
                   ),
                 _BarAction(
                   icon: Icons.picture_as_pdf_outlined,
-                  label: 'Teilen',
+                  label: l10n.share,
                   onTap: () => showExportSheet(context, document),
                 ),
               ],
@@ -146,7 +148,7 @@ class DocumentScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final f in PageFilter.values)
-              ListTile(title: Text(f.label), onTap: () => Navigator.pop(ctx, f)),
+              ListTile(title: Text(f.label(ctx.l10n)), onTap: () => Navigator.pop(ctx, f)),
           ],
         ),
       ),
@@ -154,7 +156,7 @@ class DocumentScreen extends StatelessWidget {
     if (filter == null || !context.mounted) return;
     await runBusy(
       context,
-      'Filter wird angewendet …',
+      context.l10n.applyingFilter,
       () => _store.applyFilterToAll(document, filter),
     );
   }
@@ -187,7 +189,7 @@ class _BarAction extends StatelessWidget {
   }
 }
 
-/// Seitenraster, sortierbar per Drag & Drop (lange drücken).
+/// Page grid, reorderable via drag & drop (long press).
 class _PageGrid extends StatelessWidget {
   const _PageGrid({required this.document, required this.onOpen});
 

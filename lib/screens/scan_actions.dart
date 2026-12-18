@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/app_settings.dart';
 import '../services/document_store.dart';
@@ -14,14 +15,14 @@ import 'live_scan_screen.dart';
 
 enum ScanSource { camera, gallery }
 
-/// Ergebnis einer Aufnahme: Bilder, optional Zuschnitte und Filter.
+/// Result of an acquisition: images, optionally crops and a filter.
 class _Acquired {
   const _Acquired(this.paths, {this.crops, this.filter = PageFilter.original, this.live = false});
   final List<String> paths;
   final List<List<double>?>? crops;
   final PageFilter filter;
 
-  /// Aus dem eigenen Live-Scanner (Fotos liegen im Cache und werden danach gelöscht).
+  /// From the built-in live scanner (photos are in the cache and deleted afterwards).
   final bool live;
 }
 
@@ -49,7 +50,7 @@ Future<_Acquired> _acquire(BuildContext context, ScanSource source) async {
           : await ScanService.importImages(),
     );
   } catch (e) {
-    if (context.mounted) showSnack(context, 'Scanner konnte nicht gestartet werden: $e');
+    if (context.mounted) showSnack(context, context.l10n.scannerStartFailed('$e'));
     return const _Acquired([]);
   }
 }
@@ -68,11 +69,11 @@ Future<void> _cleanup(_Acquired a) async {
 
 void _reportFailures(BuildContext context, AddPagesResult r) {
   if (r.failed > 0 && context.mounted) {
-    showSnack(context, '${r.failed} Bild(er) konnten nicht gelesen werden.');
+    showSnack(context, context.l10n.imagesFailed(r.failed));
   }
 }
 
-/// Scannt bzw. importiert Bilder und legt daraus ein neues Dokument an.
+/// Scans or imports images and creates a new document from them.
 Future<ScanDocument?> createDocumentFrom(
   BuildContext context,
   ScanSource source, {
@@ -82,7 +83,7 @@ Future<ScanDocument?> createDocumentFrom(
   if (a.paths.isEmpty || !context.mounted) return null;
   final result = await runBusy(
     context,
-    'Seiten werden verarbeitet …',
+    context.l10n.processingPages,
     () => DocumentStore.instance.createDocument(
       a.paths,
       folderId: folderId,
@@ -101,35 +102,31 @@ Future<ScanDocument?> createDocumentFrom(
   return doc;
 }
 
-/// Hängt gescannte bzw. importierte Seiten an [doc] an.
+/// Appends scanned or imported pages to [doc].
 Future<void> addPagesTo(BuildContext context, ScanDocument doc, ScanSource source) async {
   final a = await _acquire(context, source);
   if (a.paths.isEmpty || !context.mounted) return;
   final stats = await runBusy(
     context,
-    'Seiten werden hinzugefügt …',
+    context.l10n.addingPages,
     () => DocumentStore.instance.addPages(doc, a.paths, crops: a.crops, filter: a.filter),
   );
   await _cleanup(a);
   if (stats != null && context.mounted) _reportFailures(context, stats);
 }
 
-/// Ausweis-Modus: Vorder- und Rückseite scannen und in Originalgröße auf
-/// eine A4-Seite setzen.
+/// ID card mode: scan front and back and place them at original size on an
+/// A4 page.
 Future<ScanDocument?> createIdCardDocument(BuildContext context, {String? folderId}) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.badge_outlined),
-      title: const Text('Ausweis scannen'),
-      content: const Text(
-        'Scanne nacheinander die Vorder- und die Rückseite der Karte. '
-        'Beide Seiten werden in Originalgröße (85,6 × 54 mm) auf eine A4-Seite gesetzt.\n\n'
-        'Tipp: Karte auf einen dunklen Untergrund legen.',
-      ),
+      title: Text(ctx.l10n.scanIdCard),
+      content: Text(ctx.l10n.idCardIntro),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Los')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.start)),
       ],
     ),
   );
@@ -141,20 +138,21 @@ Future<ScanDocument?> createIdCardDocument(BuildContext context, {String? folder
         ? await ScanService.scanWithCamera(maxPages: 2)
         : await ScanService.importImages();
   } catch (e) {
-    if (context.mounted) showSnack(context, 'Scanner konnte nicht gestartet werden: $e');
+    if (context.mounted) showSnack(context, context.l10n.scannerStartFailed('$e'));
     return null;
   }
   if (cards.isEmpty || !context.mounted) return null;
   if (cards.length > 2) cards = cards.sublist(0, 2);
 
-  final result = await runBusy(context, 'Ausweisseite wird erstellt …', () async {
+  final l10n = context.l10n;
+  final result = await runBusy(context, l10n.creatingIdCardPage, () async {
     final dir = await getTemporaryDirectory();
-    final composed = p.join(dir.path, 'ausweis_${DateTime.now().millisecondsSinceEpoch}.jpg');
+    final composed = p.join(dir.path, 'idcard_${DateTime.now().millisecondsSinceEpoch}.jpg');
     await composeIdCardPage(cards, composed);
     final now = DateTime.now();
     final created = await DocumentStore.instance.createDocument(
       [composed],
-      name: 'Ausweis ${DocumentStore.defaultName(now).substring(5)}',
+      name: l10n.idCardDocumentName(DocumentStore.defaultName(now).substring(5)),
       folderId: folderId,
     );
     await File(composed).delete();
@@ -163,6 +161,6 @@ Future<ScanDocument?> createIdCardDocument(BuildContext context, {String? folder
   await ScanService.cleanup();
   if (result == null || !context.mounted) return null;
   final (doc, _) = result;
-  if (cards.length == 1) showSnack(context, 'Nur eine Seite gescannt – Rückseite fehlt.');
+  if (cards.length == 1) showSnack(context, l10n.idCardBackMissing);
   return doc;
 }

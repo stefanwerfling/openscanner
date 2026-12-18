@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/ai_ocr_service.dart';
 import '../services/document_store.dart';
@@ -11,11 +12,11 @@ import 'settings_screen.dart';
 
 enum _Engine { offline, ai }
 
-/// Zeigt den erkannten Text zum Bearbeiten, Kopieren und Teilen.
+/// Shows the recognized text for editing, copying and sharing.
 ///
-/// Standard ist die Offline-Erkennung (ML Kit). Die KI-Erkennung sendet
-/// Seiten nur nach ausdrücklicher Wahl an den eingestellten Server.
-/// Ergebnisse beider Verfahren werden pro Seite gespeichert.
+/// Offline recognition (ML Kit) is the default. AI recognition only sends
+/// pages to the configured server when explicitly chosen.
+/// Results of both methods are stored per page.
 class OcrScreen extends StatefulWidget {
   const OcrScreen({super.key, required this.document, required this.pages});
 
@@ -31,12 +32,12 @@ class _OcrScreenState extends State<OcrScreen> {
   late _Engine _engine;
   bool _loading = true;
   double _progress = 0;
-  String? _error;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
-    // Liegt schon KI-Text für alle Seiten vor, diesen zeigen.
+    // If AI text already exists for all pages, show it.
     final allAi = widget.pages.every((p) => p.aiText != null);
     _engine = allAi || !OcrService.isSupported ? _Engine.ai : _Engine.offline;
     if (_engine == _Engine.ai && !allAi) {
@@ -89,20 +90,20 @@ class _OcrScreenState extends State<OcrScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _controller.text = OcrService.joinPages(texts);
+        _controller.text = OcrService.joinPages(texts, context.l10n.pageHeader);
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '$e';
+        _error = e;
         _loading = false;
       });
     }
   }
 
-  /// Prüft Schlüssel und Zustimmung, bevor Bilder gesendet werden.
-  /// Ohne Netzwerkzugriff, wenn bereits alle Seiten KI-Text haben.
+  /// Checks key and consent before images are sent.
+  /// No network access if all pages already have AI text.
   Future<bool> _aiAllowed(bool force) async {
     final needsSend = force || widget.pages.any((p) => p.aiText == null);
     if (!needsSend) return true;
@@ -114,11 +115,9 @@ class _OcrScreenState extends State<OcrScreen> {
     if (key == null && isOpenAi) {
       final open = await confirm(
         context,
-        title: 'API-Schlüssel fehlt',
-        message:
-            'Für die KI-Erkennung wird ein OpenAI-API-Schlüssel benötigt. '
-            'Jetzt in den Einstellungen eintragen?',
-        confirmLabel: 'Einstellungen',
+        title: context.l10n.apiKeyMissingTitle,
+        message: context.l10n.apiKeyMissingMessage,
+        confirmLabel: context.l10n.settings,
       );
       if (open && mounted) {
         await Navigator.push(
@@ -137,27 +136,28 @@ class _OcrScreenState extends State<OcrScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           icon: const Icon(Icons.cloud_upload_outlined),
-          title: const Text('Seiten senden?'),
+          title: Text(ctx.l10n.sendPagesTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '$count Seite(n) werden als Bild an ${settings.host} gesendet '
-                '(Modell ${settings.model}) und dort ausgewertet. '
-                '${isOpenAi ? 'Das verursacht Kosten auf deinem OpenAI-Konto.' : ''}',
+                [
+                  ctx.l10n.sendPagesMessage(count, settings.host, settings.model),
+                  if (isOpenAi) ctx.l10n.sendPagesCostNotice,
+                ].join(' '),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: remember,
                 onChanged: (v) => setState(() => remember = v ?? false),
-                title: const Text('Nicht mehr fragen'),
+                title: Text(ctx.l10n.dontAskAgain),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Senden')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.send)),
           ],
         ),
       ),
@@ -182,7 +182,7 @@ class _OcrScreenState extends State<OcrScreen> {
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _controller.text));
-    if (mounted) showSnack(context, 'Text kopiert');
+    if (mounted) showSnack(context, context.l10n.textCopied);
   }
 
   @override
@@ -190,22 +190,23 @@ class _OcrScreenState extends State<OcrScreen> {
     final hasText = !_loading && _error == null && _controller.text.isNotEmpty;
     final aiPending =
         _engine == _Engine.ai && !_loading && _error == null && _controller.text.isEmpty;
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Erkannter Text'),
+        title: Text(l10n.recognizedText),
         actions: [
           IconButton(
-            tooltip: 'Erneut erkennen',
+            tooltip: l10n.recognizeAgain,
             icon: const Icon(Icons.refresh),
             onPressed: _loading ? null : () => _run(force: true),
           ),
           IconButton(
-            tooltip: 'Kopieren',
+            tooltip: l10n.copy,
             icon: const Icon(Icons.copy),
             onPressed: hasText ? _copy : null,
           ),
           IconButton(
-            tooltip: 'Teilen',
+            tooltip: l10n.share,
             icon: const Icon(Icons.share_outlined),
             onPressed: hasText
                 ? () => ExportService.shareText(_controller.text, subject: widget.document.name)
@@ -220,15 +221,15 @@ class _OcrScreenState extends State<OcrScreen> {
             child: SegmentedButton<_Engine>(
               segments: [
                 if (OcrService.isSupported)
-                  const ButtonSegment(
+                  ButtonSegment(
                     value: _Engine.offline,
-                    icon: Icon(Icons.phone_android),
-                    label: Text('Offline'),
+                    icon: const Icon(Icons.phone_android),
+                    label: Text(l10n.offline),
                   ),
-                const ButtonSegment(
+                ButtonSegment(
                   value: _Engine.ai,
-                  icon: Icon(Icons.auto_awesome),
-                  label: Text('KI-Erkennung'),
+                  icon: const Icon(Icons.auto_awesome),
+                  label: Text(l10n.aiRecognition),
                 ),
               ],
               selected: {_engine},
@@ -242,6 +243,7 @@ class _OcrScreenState extends State<OcrScreen> {
   }
 
   Widget _body(bool aiPending) {
+    final l10n = context.l10n;
     if (_loading) {
       return Center(
         child: Column(
@@ -249,7 +251,7 @@ class _OcrScreenState extends State<OcrScreen> {
           children: [
             CircularProgressIndicator(value: _progress == 0 ? null : _progress),
             const SizedBox(height: 16),
-            Text(_engine == _Engine.ai ? 'KI liest den Text …' : 'Text wird erkannt …'),
+            Text(_engine == _Engine.ai ? l10n.aiReadingText : l10n.recognizingText),
           ],
         ),
       );
@@ -261,9 +263,9 @@ class _OcrScreenState extends State<OcrScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Texterkennung fehlgeschlagen:\n$_error', textAlign: TextAlign.center),
+              Text(l10n.ocrFailed(describeError(l10n, _error!)), textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              OutlinedButton(onPressed: _run, child: const Text('Erneut versuchen')),
+              OutlinedButton(onPressed: _run, child: Text(l10n.retry)),
             ],
           ),
         ),
@@ -276,23 +278,19 @@ class _OcrScreenState extends State<OcrScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Die KI-Erkennung liest auch Handschrift, sendet die Seiten dafür aber '
-                'an den eingestellten Server.',
-                textAlign: TextAlign.center,
-              ),
+              Text(l10n.aiPendingInfo, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _run,
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Mit KI erkennen'),
+                label: Text(l10n.recognizeWithAi),
               ),
             ],
           ),
         ),
       );
     }
-    if (_controller.text.isEmpty) return const Center(child: Text('Kein Text gefunden.'));
+    if (_controller.text.isEmpty) return Center(child: Text(l10n.noTextFound));
     return Padding(
       padding: const EdgeInsets.all(16),
       child: TextField(

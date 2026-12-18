@@ -6,7 +6,7 @@ import 'package:image/image.dart' as img;
 
 import 'image_processing.dart';
 
-/// 8-Bit-Graustufenbild, zeilenweise gespeichert.
+/// 8-bit grayscale image, stored row by row.
 class GrayImage {
   GrayImage(this.data, this.width, this.height) : assert(data.length == width * height);
 
@@ -15,12 +15,12 @@ class GrayImage {
   final int height;
 }
 
-/// Erzeugt aus einem Kamerabild ein verkleinertes Graustufenbild mit
-/// höchstens [targetLong] Pixeln Kantenlänge, gedreht um [quarterTurns] × 90°
-/// im Uhrzeigersinn.
+/// Creates a downscaled grayscale image from a camera frame with at most
+/// [targetLong] pixels on the long edge, rotated by [quarterTurns] × 90°
+/// clockwise.
 ///
-/// Mit Farbebenen ([u], [v] bei YUV 4:2:0 bzw. [bgra]) wird die „Weiße“
-/// (kleinster RGB-Kanal) statt der Helligkeit verwendet, siehe
+/// With color planes ([u], [v] for YUV 4:2:0, or [bgra]) the "whiteness"
+/// (smallest RGB channel) is used instead of the brightness, see
 /// [grayFromImage].
 GrayImage sampleLuma(
   Uint8List bytes, {
@@ -78,11 +78,11 @@ GrayImage sampleLuma(
   return GrayImage(out, ow, oh);
 }
 
-/// Wandelt ein (EXIF-korrigiertes) Bild in ein verkleinertes Graustufenbild.
+/// Converts an (EXIF-corrected) image into a downscaled grayscale image.
 ///
-/// Mit [whiteness] wird statt der Helligkeit der kleinste Farbkanal genutzt:
-/// Papier (unbunt, hell) bleibt hell, Haut, Holz und farbiges Licht werden
-/// dunkel. So trennt sich das Blatt von der haltenden Hand.
+/// With [whiteness] the smallest color channel is used instead of the
+/// brightness: paper (neutral, bright) stays bright, skin, wood and colored
+/// light become dark. This separates the sheet from the hand holding it.
 GrayImage grayFromImage(img.Image image, {int targetLong = 480, bool whiteness = false}) {
   final longest = math.max(image.width, image.height);
   var small = image;
@@ -108,19 +108,19 @@ GrayImage grayFromImage(img.Image image, {int targetLong = 480, bool whiteness =
   return GrayImage(out, small.width, small.height);
 }
 
-/// Erkennt ein helles Blatt und liefert dessen Ecken relativ (0–1) als
-/// [x0,y0, …] in der Reihenfolge oben links, oben rechts, unten rechts,
-/// unten links – oder `null`, wenn keine Seite sicher erkannt wurde.
+/// Detects a bright sheet and returns its corners relative (0–1) as
+/// [x0,y0, …] in the order top left, top right, bottom right, bottom
+/// left – or `null` if no page was detected reliably.
 ///
-/// Verfahren (kantenbasiert, robust gegen Hand, Muster und Linien auf dem
-/// Blatt):
-/// 1. Sobel-Gradienten, Hough-Transformation → lange gerade Kanten.
-/// 2. Je zwei eher waagrechte und zwei eher senkrechte Kanten ergeben ein
-///    Kandidaten-Viereck.
-/// 3. Ein Viereck zählt nur, wenn entlang aller vier Seiten innen deutlich
-///    heller ist als außen (verdeckte Stellen, z. B. durch Finger, sind
-///    teilweise erlaubt). Unter den gültigen gewinnt das mit der größten
-///    gestützten Kantenlänge.
+/// Method (edge based, robust against hands, patterns and lines on the
+/// sheet):
+/// 1. Sobel gradients, Hough transform → long straight edges.
+/// 2. Two roughly horizontal and two roughly vertical edges form a
+///    candidate quad.
+/// 3. A quad only counts if, along all four sides, the inside is clearly
+///    brighter than the outside (occluded spots, e.g. by fingers, are
+///    partly allowed). Among the valid ones, the one with the largest
+///    supported edge length wins.
 List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) {
   List<double>? no(String why) {
     onReject?.call(why);
@@ -130,11 +130,11 @@ List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) 
   final w = g.width;
   final h = g.height;
   final n = w * h;
-  if (w < 32 || h < 32) return no('zu klein');
+  if (w < 32 || h < 32) return no('too small');
   final b = _boxBlur(g.data, w, h);
 
-  // 1. Kantenpixel mit Richtung → Hough-Akkumulator (nur Winkel nahe der
-  //    Gradientenrichtung abstimmen: schneller und sauberer).
+  // 1. Edge pixels with direction → Hough accumulator (only vote for angles
+  //    near the gradient direction: faster and cleaner).
   const thetas = 180;
   final cosT = Float64List(thetas);
   final sinT = Float64List(thetas);
@@ -167,9 +167,9 @@ List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) 
       }
     }
   }
-  if (edgeCount < 40) return no('keine Kanten');
+  if (edgeCount < 40) return no('no edges');
 
-  // 2. Spitzen im Akkumulator (lokale Maxima) = Kandidatenkanten.
+  // 2. Peaks in the accumulator (local maxima) = candidate edges.
   final minVotes = (math.min(w, h) * 0.12).round();
   final peaks = <(int votes, int t, int rho)>[];
   for (var t = 0; t < thetas; t++) {
@@ -204,14 +204,14 @@ List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) 
       vert.add(line);
     }
   }
-  if (horiz.length < 2 || vert.length < 2) return no('zu wenig Kanten');
+  if (horiz.length < 2 || vert.length < 2) return no('too few edges');
 
-  // 3. Seiten einzeln bewerten (zwischengespeichert): Seite = Linie plus
-  //    die beiden begrenzenden Linien der anderen Richtung.
+  // 3. Score sides individually (cached): side = line plus the two
+  //    bounding lines of the other direction.
   final hv = [
     for (final hl in horiz) [for (final vl in vert) _intersect(hl, vl)],
   ];
-  final hSide = <int, (double, double, double)>{}; // Stützung, Länge, Innenhelligkeit
+  final hSide = <int, (double, double, double)>{}; // support, length, inner brightness
   final vSide = <int, (double, double, double)>{};
   (double, double, double) side(
     Map<int, (double, double, double)> cache,
@@ -241,7 +241,7 @@ List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) 
             (p00.$1 + p01.$1 + p11.$1 + p10.$1) / 4,
             (p00.$2 + p01.$2 + p11.$2 + p10.$2) / 4,
           );
-          // Innenseite einer Linie = Seite, auf der der Mittelpunkt liegt.
+          // Inner side of a line = the side the center lies on.
           int inner((double, double, double) l) => mid.$1 * l.$1 + mid.$2 * l.$2 > l.$3 ? 1 : 0;
           final s1 = side(hSide, ((a * 64 + v1) * 64 + v2) * 2 + inner(horiz[a]), p00, p01, mid);
           if (s1.$1 < 0.5) continue;
@@ -254,9 +254,9 @@ List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) 
           if ((s1.$1 + s2.$1 + s3.$1 + s4.$1) / 4 < 0.72) continue;
           final q = _orderCorners(raw);
           if (!_anglesPlausible(q)) continue;
-          // Innen entlang jeder Seite muss Papier sein: Ist es an einer Seite
-          // deutlich dunkler als an der hellsten, ragt das Viereck dort über
-          // das Blatt hinaus (z. B. bis zu einer Kante im Hintergrund).
+          // There must be paper inside along every side: if it is clearly darker
+          // at one side than at the brightest one, the quad extends beyond the
+          // sheet there (e.g. up to an edge in the background).
           final ref = math.max(math.max(s1.$3, s2.$3), math.max(s3.$3, s4.$3));
           if (ref <= 0) continue;
           final paper = math.min(math.min(s1.$3, s2.$3), math.min(s3.$3, s4.$3)) / ref;
@@ -270,20 +270,20 @@ List<double>? detectPage(GrayImage g, {void Function(String reason)? onReject}) 
       }
     }
   }
-  if (bestQuad == null) return no('kein gestütztes Viereck');
+  if (bestQuad == null) return no('no supported quad');
   final refined = _refine(b, w, h, bestQuad);
   return [
     for (final (x, y) in refined) ...[(x / (w - 1)).clamp(0.0, 1.0), (y / (h - 1)).clamp(0.0, 1.0)],
   ];
 }
 
-/// Höchstzahl Kandidatenkanten je Richtung.
+/// Maximum number of candidate edges per direction.
 const int _maxLines = 24;
 
-/// Mindest-Gradient (Sobel, |gx|+|gy|) für Kantenpixel.
+/// Minimum gradient (Sobel, |gx|+|gy|) for edge pixels.
 const int _edgeThreshold = 70;
 
-/// Schnittpunkt zweier Geraden x·cos + y·sin = rho.
+/// Intersection of two lines x·cos + y·sin = rho.
 (double, double)? _intersect((double, double, double) l1, (double, double, double) l2) {
   final det = l1.$1 * l2.$2 - l1.$2 * l2.$1;
   if (det.abs() < 1e-6) return null;
@@ -305,10 +305,10 @@ bool _isConvex(List<(double, double)> q) {
   return true;
 }
 
-/// Bewertung der Seite [p0]–[p1]: Anteil, auf dem die Seite zu [towards]
-/// hin deutlich heller ist als die Gegenseite, und die kontrastgewichtete
-/// Länge (starke Papierkante zählt mehr als z. B. Holzmaserung) sowie der
-/// Median der Helligkeit direkt innen.
+/// Scores the side [p0]–[p1]: the fraction along which the side is clearly
+/// brighter towards [towards] than on the opposite side, the
+/// contrast-weighted length (a strong paper edge counts more than e.g. wood
+/// grain) and the median brightness just inside.
 (double, double, double) _sideSupport(
   Uint8List b,
   int w,
@@ -325,7 +325,7 @@ bool _isConvex(List<(double, double)> q) {
   var ny = dx / len;
   final mx = (p0.$1 + p1.$1) / 2;
   final my = (p0.$2 + p1.$2) / 2;
-  // Normale nach außen (weg von [towards]).
+  // Normal pointing outwards (away from [towards]).
   if ((mx - towards.$1) * nx + (my - towards.$2) * ny < 0) {
     nx = -nx;
     ny = -ny;
@@ -352,9 +352,9 @@ bool _isConvex(List<(double, double)> q) {
   return (hits / samples, contrast / samples * len, insides[insides.length ~/ 2]);
 }
 
-/// Verfeinert jede Seite: entlang der Normalen die stärkste Hell-dunkel-Stufe
-/// suchen, durch diese Punkte eine Ausgleichsgerade legen und die Ecken neu
-/// schneiden. Bewegt sich eine Ecke unplausibel weit, bleibt sie, wie sie ist.
+/// Refines each side: searches the strongest bright-to-dark step along the
+/// normal, fits a line through these points and re-intersects the corners.
+/// If a corner moves implausibly far, it stays as it is.
 List<(double, double)> _refine(Uint8List b, int w, int h, List<(double, double)> q) {
   final cx = q.fold(0.0, (s, p) => s + p.$1) / 4;
   final cy = q.fold(0.0, (s, p) => s + p.$2) / 4;
@@ -396,7 +396,7 @@ List<(double, double)> _refine(Uint8List b, int w, int h, List<(double, double)>
       }
     }
     if (xs.length < 8) return q;
-    // Ausgleichsgerade (Hauptachse der Punktwolke).
+    // Fitted line (principal axis of the point cloud).
     final mx = xs.reduce((a, c) => a + c) / xs.length;
     final my = ys.reduce((a, c) => a + c) / ys.length;
     var sxx = 0.0;
@@ -409,14 +409,14 @@ List<(double, double)> _refine(Uint8List b, int w, int h, List<(double, double)>
       syy += ey * ey;
       sxy += ex * ey;
     }
-    final angle = 0.5 * math.atan2(2 * sxy, sxx - syy); // Richtung der Geraden
+    final angle = 0.5 * math.atan2(2 * sxy, sxx - syy); // direction of the line
     final lnx = -math.sin(angle);
     final lny = math.cos(angle);
     lines.add((lnx, lny, mx * lnx + my * lny));
   }
   final out = <(double, double)>[];
   for (var i = 0; i < 4; i++) {
-    // Ecke i liegt zwischen Seite i-1 und Seite i.
+    // Corner i lies between side i-1 and side i.
     final p = _intersect(lines[(i + 3) % 4], lines[i]);
     if (p == null) return q;
     final d = math.sqrt(math.pow(p.$1 - q[i].$1, 2) + math.pow(p.$2 - q[i].$2, 2));
@@ -426,7 +426,7 @@ List<(double, double)> _refine(Uint8List b, int w, int h, List<(double, double)>
   return out;
 }
 
-/// Bilinear abgetasteter Wert oder −1 außerhalb des Bildes.
+/// Bilinearly sampled value, or −1 outside the image.
 double _sample(Uint8List b, int w, int h, double x, double y) {
   if (x < 0 || y < 0 || x > w - 1.001 || y > h - 1.001) return -1;
   final x0 = x.floor();
@@ -439,19 +439,19 @@ double _sample(Uint8List b, int w, int h, double x, double y) {
   return top * (1 - ay) + bottom * ay;
 }
 
-/// Länge der Seitensignatur ([kSignatureSide]²).
+/// Length of the page signature ([kSignatureSide]²).
 const int kSignatureSide = 48;
 
-/// Kompakter „Fingerabdruck“ einer erkannten Seite: das entzerrte Blatt in
-/// 48 × 48 Feldern, hochpassgefiltert (unabhängig von Beleuchtung), leicht
-/// weichgezeichnet (tolerant gegen kleine Verschiebungen) und normiert.
-/// Ähnlichkeit zweier Signaturen = Skalarprodukt ([signatureSimilarity]).
+/// Compact "fingerprint" of a detected page: the rectified sheet in
+/// 48 × 48 cells, high-pass filtered (independent of lighting), slightly
+/// blurred (tolerant to small shifts) and normalized.
+/// Similarity of two signatures = dot product ([signatureSimilarity]).
 Float32List pageSignature(GrayImage g, List<double> quad) {
   const s = kSignatureSide;
   final w = g.width;
   final h = g.height;
   final corners = [for (var i = 0; i < 4; i++) (quad[i * 2] * (w - 1), quad[i * 2 + 1] * (h - 1))];
-  // Pro Feld 3 × 3 Abtastpunkte mitteln.
+  // Average 3 × 3 sample points per cell.
   const sub = 3;
   const big = s * sub;
   final hm = homography([
@@ -476,7 +476,7 @@ Float32List pageSignature(GrayImage g, List<double> quad) {
       cells[(y ~/ sub) * s + x ~/ sub] += top * (1 - ay) + bottom * ay;
     }
   }
-  // Hochpass: minus großräumiger Mittelwert (Beleuchtung, Schatten).
+  // High-pass: minus the large-scale mean (lighting, shadows).
   final low = _blurFloat(_blurFloat(_blurFloat(cells, s, 4), s, 4), s, 4);
   final hp = Float32List(s * s);
   for (var i = 0; i < hp.length; i++) {
@@ -502,7 +502,7 @@ Float32List pageSignature(GrayImage g, List<double> quad) {
   return sig;
 }
 
-/// Ähnlichkeit zweier Signaturen von −1 bis 1 (1 = identisch).
+/// Similarity of two signatures from −1 to 1 (1 = identical).
 double signatureSimilarity(Float32List a, Float32List b) {
   var dot = 0.0;
   for (var i = 0; i < a.length; i++) {
@@ -511,13 +511,13 @@ double signatureSimilarity(Float32List a, Float32List b) {
   return dot;
 }
 
-/// Wörter (≥ 3 Buchstaben/Ziffern, klein) für den Textvergleich.
+/// Words (≥ 3 letters/digits, lowercase) for text comparison.
 Set<String> wordSet(String text) => RegExp(
   r'[\p{L}\p{N}]{3,}',
   unicode: true,
 ).allMatches(text.toLowerCase()).map((m) => m.group(0)!).toSet();
 
-/// Fingerabdruck einer aufgenommenen Seite für die Duplikaterkennung.
+/// Fingerprint of a captured page for duplicate detection.
 class PageFingerprint {
   const PageFingerprint(this.signature, [this.words = const {}]);
 
@@ -525,10 +525,10 @@ class PageFingerprint {
   final Set<String> words;
 }
 
-/// Entscheidet, ob [a] und [b] dieselbe Seite zeigen.
+/// Decides whether [a] and [b] show the same page.
 ///
-/// Haben beide genug erkannten Text, entscheidet vor allem der Text
-/// (Jaccard-Ähnlichkeit der Wortmengen); sonst das Bild.
+/// If both have enough recognized text, mainly the text decides
+/// (Jaccard similarity of the word sets); otherwise the image.
 bool isDuplicate(PageFingerprint a, PageFingerprint b) {
   final sim = signatureSimilarity(a.signature, b.signature);
   if (a.words.length >= 12 && b.words.length >= 12) {
@@ -540,30 +540,31 @@ bool isDuplicate(PageFingerprint a, PageFingerprint b) {
   return sim >= kDuplicateImageThreshold;
 }
 
-/// Ab dieser Bildähnlichkeit gilt eine Seite ohne Textentscheid als doppelt.
+/// From this image similarity on, a page without a text decision counts as
+/// a duplicate.
 const double kDuplicateImageThreshold = 0.85;
 
-/// Ergebnis der Auswertung eines aufgenommenen Fotos.
+/// Result of analyzing a captured photo.
 class StillAnalysis {
   const StillAnalysis(this.quad, this.signature, this.aspect);
 
-  /// Erkannte Seite (relativ zum EXIF-korrigierten Foto) oder `null`.
+  /// Detected page (relative to the EXIF-corrected photo) or `null`.
   final List<double>? quad;
   final Float32List? signature;
 
-  /// Seitenverhältnis Breite/Höhe des EXIF-korrigierten Fotos.
+  /// Aspect ratio width/height of the EXIF-corrected photo.
   final double aspect;
 }
 
-/// Erkennt die Seite im Foto [path] und berechnet ihre Signatur. Mit
-/// [fallbackQuad] (z. B. aus der Live-Vorschau) wird gearbeitet, wenn im
-/// Foto selbst keine Seite gefunden wird. Für `Isolate.run` geeignet.
+/// Detects the page in the photo [path] and computes its signature.
+/// [fallbackQuad] (e.g. from the live preview) is used if no page is found
+/// in the photo itself. Suitable for `Isolate.run`.
 ///
-/// Die Live-Ecken gelten nur, wenn das Seitenverhältnis von Vorschau
-/// ([fallbackAspect]) und Foto übereinstimmt.
+/// The live corners are only used if the aspect ratios of the preview
+/// ([fallbackAspect]) and the photo match.
 StillAnalysis analyzeStill(String path, {List<double>? fallbackQuad, double? fallbackAspect}) {
   final decoded = img.decodeImage(File(path).readAsBytesSync());
-  if (decoded == null) throw const FormatException('Foto nicht lesbar');
+  if (decoded == null) throw const FormatException('Photo not readable');
   final image = img.bakeOrientation(decoded);
   final g = grayFromImage(image, targetLong: 320, whiteness: true);
   final aspect = image.width / image.height;
@@ -573,7 +574,7 @@ StillAnalysis analyzeStill(String path, {List<double>? fallbackQuad, double? fal
   return StillAnalysis(quad, quad == null ? null : pageSignature(g, quad), aspect);
 }
 
-// --- Hilfsfunktionen ----------------------------------------------------------
+// --- Helpers ----------------------------------------------------------------
 
 Uint8List _boxBlur(Uint8List src, int w, int h) {
   final tmp = Uint16List(w * h);
@@ -638,7 +639,7 @@ double _polygonArea(List<(double, double)> poly) {
   return a.abs() / 2;
 }
 
-/// Sortiert im Uhrzeigersinn (Bildkoordinaten), beginnend oben links.
+/// Sorts clockwise (image coordinates), starting at the top left.
 List<(double, double)> _orderCorners(List<(double, double)> q) {
   final cx = q.fold(0.0, (s, p) => s + p.$1) / 4;
   final cy = q.fold(0.0, (s, p) => s + p.$2) / 4;

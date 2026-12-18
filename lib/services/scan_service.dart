@@ -3,15 +3,15 @@ import 'dart:io';
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Zugriff auf Kamera-Scanner und Bildimport.
+/// Access to the camera scanner and image import.
 ///
-/// Auf Android/iOS übernimmt der native Scanner (ML Kit bzw. VisionKit)
-/// Kantenerkennung und Zuschnitt. Auf Desktop-Systemen steht nur der
-/// Bildimport zur Verfügung.
+/// On Android/iOS the native scanner (ML Kit or VisionKit) handles edge
+/// detection and cropping. On desktop systems only image import is
+/// available.
 class ScanService {
   static bool get cameraSupported => Platform.isAndroid || Platform.isIOS;
 
-  /// Startet den Kamera-Scanner. Liefert eine leere Liste bei Abbruch.
+  /// Starts the camera scanner. Returns an empty list if cancelled.
   static Future<List<String>> scanWithCamera({int maxPages = 100}) async {
     final result = await CunningDocumentScanner.scanDocuments(
       noOfPages: maxPages,
@@ -22,7 +22,7 @@ class ScanService {
     return result?.images.toList() ?? const [];
   }
 
-  /// Importiert Bilder. Auf Mobilgeräten mit Zuschnitt-Werkzeug.
+  /// Imports images. On mobile devices with a cropping tool.
   static Future<List<String>> importImages() async {
     if (cameraSupported) {
       final result = await CunningDocumentScanner.scanDocuments(

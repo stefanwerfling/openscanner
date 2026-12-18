@@ -1,6 +1,6 @@
 // ignore_for_file: avoid_print
-// Hilfsskript: rendert die OCR-Varianten eines Bildes zur Sichtprüfung.
-// dart run tool/ocr_preview.dart <bild> <ausgabeverzeichnis>
+// Helper script: renders the OCR variants of an image for visual inspection.
+// dart run tool/ocr_preview.dart <image> <output_dir>
 import 'package:openscanner/services/image_processing.dart';
 import 'package:path/path.dart' as p;
 

@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/document_store.dart';
 import '../services/image_processing.dart';
 import '../widgets/common.dart';
 
-/// Filter und Drehung einer Seite mit Live-Vorschau.
+/// Filter and rotation of a page with live preview.
 class PageEditorScreen extends StatefulWidget {
   const PageEditorScreen({super.key, required this.document, required this.page});
 
@@ -61,7 +62,7 @@ class _PageEditorScreenState extends State<PageEditorScreen> {
       if (!mounted || request != _requestId) return;
       setState(() => _preview = out);
     } catch (e) {
-      if (mounted) showSnack(context, 'Vorschau fehlgeschlagen: $e');
+      if (mounted) showSnack(context, context.l10n.previewFailed('$e'));
     } finally {
       if (mounted && request == _requestId) setState(() => _rendering = false);
     }
@@ -83,7 +84,7 @@ class _PageEditorScreenState extends State<PageEditorScreen> {
     if (changed) {
       await runBusy(
         context,
-        'Seite wird gespeichert …',
+        context.l10n.savingPage,
         () => _store.updatePage(widget.document, widget.page, filter: _filter, rotation: _rotation),
       );
     }
@@ -93,15 +94,12 @@ class _PageEditorScreenState extends State<PageEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Seite bearbeiten'),
+        title: Text(l10n.editPage),
         actions: [
-          TextButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.check),
-            label: const Text('Fertig'),
-          ),
+          TextButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: Text(l10n.done)),
         ],
       ),
       body: Column(
@@ -136,13 +134,13 @@ class _PageEditorScreenState extends State<PageEditorScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton.filledTonal(
-                        tooltip: 'Nach links drehen',
+                        tooltip: l10n.rotateLeft,
                         icon: const Icon(Icons.rotate_left),
                         onPressed: () => _rotate(3),
                       ),
                       const SizedBox(width: 24),
                       IconButton.filledTonal(
-                        tooltip: 'Nach rechts drehen',
+                        tooltip: l10n.rotateRight,
                         icon: const Icon(Icons.rotate_right),
                         onPressed: () => _rotate(1),
                       ),
@@ -158,7 +156,7 @@ class _PageEditorScreenState extends State<PageEditorScreen> {
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(
-                              label: Text(f.label),
+                              label: Text(f.label(l10n)),
                               selected: _filter == f,
                               onSelected: (_) => _setFilter(f),
                             ),

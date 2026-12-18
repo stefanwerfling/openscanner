@@ -4,11 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../services/document_store.dart';
 import '../widgets/common.dart';
 
-/// Zeichenfläche für eine neue Unterschrift. Gibt die gespeicherte PNG-Datei
-/// (transparenter Hintergrund, auf die Striche zugeschnitten) zurück.
+/// Drawing pad for a new signature. Returns the saved PNG file (transparent
+/// background, cropped to the strokes).
 class SignaturePadScreen extends StatefulWidget {
   const SignaturePadScreen({super.key});
 
@@ -25,7 +26,7 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
 
   Future<void> _save() async {
     if (_strokes.every((s) => s.isEmpty)) {
-      showSnack(context, 'Bitte zuerst unterschreiben.');
+      showSnack(context, context.l10n.signFirst);
       return;
     }
     final bytes = await _renderPng();
@@ -33,7 +34,7 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
     if (mounted) Navigator.pop<File>(context, file);
   }
 
-  /// Zeichnet die Striche in 3-facher Auflösung, beschnitten auf ihren Umriss.
+  /// Draws the strokes at 3× resolution, cropped to their bounds.
   Future<List<int>> _renderPng() async {
     const scale = 3.0;
     const pad = _strokeWidth * 2;
@@ -59,25 +60,22 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Neue Unterschrift'),
+        title: Text(l10n.newSignature),
         actions: [
           IconButton(
-            tooltip: 'Rückgängig',
+            tooltip: l10n.undo,
             icon: const Icon(Icons.undo),
             onPressed: _strokes.isEmpty ? null : () => setState(() => _strokes.removeLast()),
           ),
           IconButton(
-            tooltip: 'Leeren',
+            tooltip: l10n.clear,
             icon: const Icon(Icons.delete_sweep_outlined),
             onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
           ),
-          TextButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.check),
-            label: const Text('Fertig'),
-          ),
+          TextButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: Text(l10n.done)),
         ],
       ),
       body: SafeArea(
@@ -106,7 +104,7 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Row(
                 children: [
-                  Text('Farbe', style: Theme.of(context).textTheme.labelLarge),
+                  Text(l10n.inkColor, style: Theme.of(context).textTheme.labelLarge),
                   const SizedBox(width: 12),
                   for (final c in _inks)
                     Padding(
@@ -121,10 +119,7 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
                       ),
                     ),
                   const Spacer(),
-                  Text(
-                    'Im weißen Feld unterschreiben',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(l10n.signInWhiteArea, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
@@ -149,7 +144,7 @@ void _paintStrokes(Canvas canvas, List<List<Offset>> strokes, Color ink) {
       paint.style = PaintingStyle.stroke;
       continue;
     }
-    // Geglättet über Mittelpunkte (quadratische Bézierkurven).
+    // Smoothed through midpoints (quadratic Bézier curves).
     final path = Path()..moveTo(s.first.dx, s.first.dy);
     for (var i = 1; i < s.length - 1; i++) {
       final mid = (s[i] + s[i + 1]) / 2;

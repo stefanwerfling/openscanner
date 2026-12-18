@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/document_store.dart';
 import '../services/image_processing.dart';
 import '../widgets/common.dart';
 
-/// Nachträglicher Zuschnitt einer Seite über vier frei verschiebbare Ecken.
-/// Beim Speichern wird die Perspektive entzerrt.
+/// Re-cropping a page via four freely movable corners.
+/// The perspective is corrected when saving.
 class CropScreen extends StatefulWidget {
   const CropScreen({super.key, required this.document, required this.page});
 
@@ -46,7 +47,7 @@ class _CropScreenState extends State<CropScreen> {
     super.dispose();
   }
 
-  /// Das Original ohne Zuschnitt, Drehung und Filter als verkleinerte Vorschau.
+  /// The original without crop, rotation and filter as a downscaled preview.
   Future<void> _loadPreview() async {
     try {
       final dir = await getTemporaryDirectory();
@@ -67,7 +68,7 @@ class _CropScreenState extends State<CropScreen> {
       });
       decoded.dispose();
     } catch (e) {
-      if (mounted) showSnack(context, 'Bild konnte nicht geladen werden: $e');
+      if (mounted) showSnack(context, context.l10n.imageLoadFailed('$e'));
     }
   }
 
@@ -78,7 +79,7 @@ class _CropScreenState extends State<CropScreen> {
     return true;
   }
 
-  /// Fläche des Vierecks (Gaußsche Trapezformel), relativ zur Bildfläche.
+  /// Area of the quad (shoelace formula), relative to the image area.
   double get _area {
     var a = 0.0;
     for (var i = 0; i < 4; i++) {
@@ -91,7 +92,7 @@ class _CropScreenState extends State<CropScreen> {
 
   Future<void> _save() async {
     if (!_isFull && _area < 0.01) {
-      showSnack(context, 'Der Ausschnitt ist zu klein.');
+      showSnack(context, context.l10n.cropTooSmall);
       return;
     }
     final crop = _isFull
@@ -101,7 +102,7 @@ class _CropScreenState extends State<CropScreen> {
           ];
     await runBusy(
       context,
-      'Seite wird zugeschnitten …',
+      context.l10n.croppingPage,
       () => DocumentStore.instance.updatePage(
         widget.document,
         widget.page,
@@ -115,17 +116,18 @@ class _CropScreenState extends State<CropScreen> {
   @override
   Widget build(BuildContext context) {
     final size = _imageSize;
+    final l10n = context.l10n;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Zuschneiden'),
+        title: Text(l10n.crop),
         actions: [
           TextButton.icon(
             onPressed: _preview == null ? null : _save,
             icon: const Icon(Icons.check),
-            label: const Text('Fertig'),
+            label: Text(l10n.done),
           ),
         ],
       ),
@@ -133,7 +135,7 @@ class _CropScreenState extends State<CropScreen> {
           ? const Center(child: CircularProgressIndicator())
           : LayoutBuilder(
               builder: (context, c) {
-                // Rand um das Bild, damit Ecken auch am Bildrand greifbar sind.
+                // Margin around the image so corners can be grabbed at the image edge.
                 const m = _margin;
                 final turned = widget.page.rotation.isOdd;
                 final shownW = turned ? size.height : size.width;
@@ -165,7 +167,7 @@ class _CropScreenState extends State<CropScreen> {
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: () => setState(() => _corners = [..._full]),
                 icon: const Icon(Icons.fullscreen),
-                label: const Text('Ganzes Bild'),
+                label: Text(l10n.wholeImage),
               ),
             ],
           ),
@@ -176,7 +178,7 @@ class _CropScreenState extends State<CropScreen> {
 
   static const _margin = 32.0;
 
-  /// [box] ist die Bildgröße; das Widget ist rundum [_margin] größer.
+  /// [box] is the image size; the widget is [_margin] larger on every side.
   Widget _editor(Size box) {
     const origin = Offset(_margin, _margin);
     Offset toLocal(Offset n) => origin + Offset(n.dx * box.width, n.dy * box.height);

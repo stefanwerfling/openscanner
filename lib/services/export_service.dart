@@ -12,11 +12,11 @@ import '../models/ocr.dart';
 import 'document_store.dart';
 import 'pdf_encryption.dart';
 
-/// Export als PDF oder JPG und Teilen über das System-Menü.
+/// Export as PDF or JPG and sharing via the system share sheet.
 class ExportService {
   static String safeFileName(String name) {
     final cleaned = name.replaceAll(RegExp(r'[\\/:*?"<>|\n\r\t]'), '_').trim();
-    return cleaned.isEmpty ? 'Dokument' : cleaned;
+    return cleaned.isEmpty ? 'Document' : cleaned;
   }
 
   static Future<Directory> _exportDir() async {
@@ -26,9 +26,9 @@ class ExportService {
     return dir;
   }
 
-  /// Erstellt eine PDF-Datei aus den Seiten des Dokuments. Mit [searchable]
-  /// wird der gespeicherte erkannte Text als unsichtbare Ebene eingebettet
-  /// (die Texterkennung muss vorher gelaufen sein).
+  /// Creates a PDF file from the document's pages. With [searchable] the
+  /// stored recognized text is embedded as an invisible layer (text
+  /// recognition must have run before).
   static Future<File> buildPdf(
     ScanDocument doc, {
     List<ScanPage>? pages,
@@ -46,10 +46,10 @@ class ExportService {
     return File(out);
   }
 
-  /// Schreibt die Seiten als PDF nach [outPath]. Jede Seite hat A4-Breite
-  /// (bzw. -Höhe im Querformat) und das Seitenverhältnis des Bildes.
-  /// Mit [password] wird das PDF mit AES-256 verschlüsselt und lässt sich
-  /// nur mit diesem Passwort öffnen.
+  /// Writes the pages as a PDF to [outPath]. Each page has A4 width (or A4
+  /// height in landscape) and the aspect ratio of the image.
+  /// With [password] the PDF is encrypted with AES-256 and can only be
+  /// opened with that password.
   static Future<void> writePdf(
     List<PdfPageInput> pages,
     String outPath,
@@ -105,8 +105,8 @@ class ExportService {
     await File(outPath).writeAsBytes(await pdf.save());
   }
 
-  /// Die eingebaute PDF-Schrift kennt nur Latin-1; typografische Zeichen
-  /// werden ersetzt, alles andere wird zu „?“.
+  /// The built-in PDF font only supports Latin-1; typographic characters
+  /// are replaced, everything else becomes "?".
   static String _pdfText(String text) {
     const map = {
       '–': '-',
@@ -159,9 +159,9 @@ class ExportService {
       SharePlus.instance.share(ShareParams(text: text, subject: subject));
 }
 
-/// Startet den PDF-Export in einem Isolate. Bewusst eine Top-Level-Funktion:
-/// Eine Closure innerhalb einer Methode würde deren gesamten Kontext (z. B.
-/// den DocumentStore mit Widget-Listenern) mitschicken, was Dart ablehnt.
+/// Runs the PDF export in an isolate. Deliberately a top-level function:
+/// a closure inside a method would capture its whole context (e.g. the
+/// DocumentStore with widget listeners), which Dart refuses to send.
 Future<void> _writePdfInIsolate(
   List<PdfPageInput> pages,
   String out,
@@ -169,7 +169,7 @@ Future<void> _writePdfInIsolate(
   String? password,
 ) => Isolate.run(() => ExportService.writePdf(pages, out, title, password: password));
 
-/// Eine PDF-Seite: Bild plus optional erkannte Textzeilen.
+/// A PDF page: image plus optional recognized text lines.
 class PdfPageInput {
   const PdfPageInput(this.imagePath, [this.lines]);
   final String imagePath;

@@ -3,8 +3,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:openscanner/l10n/l10n.dart';
 import 'package:openscanner/models/document.dart';
 import 'package:openscanner/models/ocr.dart';
 import 'package:openscanner/services/document_store.dart';
@@ -13,17 +15,18 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openscanner/services/ai_ocr_service.dart';
 import 'package:openscanner/services/image_processing.dart';
+import 'package:openscanner/services/ocr_service.dart';
 import 'package:openscanner/services/page_detector.dart';
 import 'package:openscanner/services/pdf_encryption.dart';
 import 'package:path/path.dart' as p;
 
-/// Simuliertes Dokumentfoto: Papier mit Helligkeitsverlauf (Schatten)
-/// und einem dunklen "Textbalken" in der Mitte.
+/// Simulated document photo: paper with a brightness gradient (shadow)
+/// and a dark "text bar" in the middle.
 img.Image _fakeScan({int w = 300, int h = 400}) {
   final image = img.Image(width: w, height: h);
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
-      final paper = 140 + (100 * x / w).round(); // links dunkler (Schatten)
+      final paper = 140 + (100 * x / w).round(); // darker on the left (shadow)
       final isText = y > 190 && y < 210 && x > 40 && x < 260;
       final v = isText ? paper ~/ 4 : paper;
       image.setPixelRgb(x, y, v, v, v);
@@ -33,7 +36,22 @@ img.Image _fakeScan({int w = 300, int h = 400}) {
 }
 
 void main() {
-  test('Dokument-Modell übersteht JSON-Roundtrip', () {
+  test('English and German translations with plurals', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final de = lookupAppLocalizations(const Locale('de'));
+    expect(en.documentCount(1), '1 document');
+    expect(en.documentCount(3), '3 documents');
+    expect(de.documentCount(1), '1 Dokument');
+    expect(de.documentCount(3), '3 Dokumente');
+    expect(PageFilter.blackWhite.label(en), 'Black & white');
+    expect(PageFilter.blackWhite.label(de), 'Schwarzweiß');
+    expect(
+      OcrService.joinPages(['a', 'b'], de.pageHeader),
+      '--- Seite 1 ---\na\n\n--- Seite 2 ---\nb',
+    );
+  });
+
+  test('document model survives a JSON round trip', () {
     final doc = ScanDocument(
       id: 'd1',
       name: 'Rechnung',
@@ -56,24 +74,24 @@ void main() {
     expect(copy.updatedAt, doc.updatedAt);
   });
 
-  test('Schwarzweiß-Filter entfernt Schatten und erhält Text', () {
+  test('black & white filter removes shadows and keeps text', () {
     final out = applyFilter(_fakeScan(), PageFilter.blackWhite);
-    // Papier im Schatten (links) und im Licht (rechts) wird weiß.
+    // Paper in the shadow (left) and in the light (right) turns white.
     expect(out.getPixel(20, 50).r, 255);
     expect(out.getPixel(280, 50).r, 255);
-    // Text bleibt schwarz.
+    // Text stays black.
     expect(out.getPixel(60, 200).r, 0);
     expect(out.getPixel(240, 200).r, 0);
   });
 
-  test('Verbessert-Filter hellt Papier auf und dunkelt Text ab', () {
+  test('enhanced filter brightens paper and darkens text', () {
     final src = _fakeScan();
     final out = applyFilter(src, PageFilter.enhanced);
     expect(out.getPixel(20, 50).r, greaterThan(240));
     expect(out.getPixel(60, 200).r, lessThan(src.getPixel(60, 200).r));
   });
 
-  test('Store legt Dokument an, dreht Seite und exportiert PDF', () async {
+  test('store creates a document, rotates a page and exports a PDF', () async {
     final tmp = await Directory.systemTemp.createTemp('openscanner_test');
     addTearDown(() => tmp.delete(recursive: true));
 
@@ -90,27 +108,27 @@ void main() {
     final page = doc.pages.single;
     await store.updatePage(doc, page, filter: PageFilter.grayscale, rotation: 1);
     final rendered = img.decodeJpg(store.pageFile(doc, page).readAsBytesSync())!;
-    expect(rendered.width, 400); // gedreht: Breite und Höhe vertauscht
+    expect(rendered.width, 400); // rotated: width and height swapped
     expect(rendered.height, 300);
 
-    // Neu laden aus index.json.
+    // Reload from index.json.
     final reloaded = DocumentStore(root: Directory(p.join(tmp.path, 'store')));
     await reloaded.init();
     expect(reloaded.documents.single.pages.single.filter, PageFilter.grayscale);
 
-    // Texterkennung speichern; Zuschnitt verwirft sie wieder.
+    // Store text recognition; cropping discards it again.
     await store.saveOcr(
       doc,
       page,
       const PageOcr(
-        text: 'Rechnung Nr. 42',
+        text: 'Invoice No. 42',
         lines: [
-          OcrLine(text: 'Rechnung Nr. 42 – Müller', left: 0.1, top: 0.1, width: 0.5, height: 0.05),
+          OcrLine(text: 'Invoice No. 42 – Müller', left: 0.1, top: 0.1, width: 0.5, height: 0.05),
         ],
       ),
     );
-    expect(page.ocrText, 'Rechnung Nr. 42');
-    expect((await store.loadOcr(doc, page))!.lines.single.text, startsWith('Rechnung'));
+    expect(page.ocrText, 'Invoice No. 42');
+    expect((await store.loadOcr(doc, page))!.lines.single.text, startsWith('Invoice'));
 
     final pdfPath = p.join(tmp.path, 'out.pdf');
     final ocr = await store.loadOcr(doc, page);
@@ -123,9 +141,9 @@ void main() {
     expect(header, '%PDF-');
 
     await store.updatePage(doc, page, crop: [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9]);
-    expect(page.ocrText, isNull, reason: 'Zuschnitt ändert die Geometrie');
+    expect(page.ocrText, isNull, reason: 'cropping changes the geometry');
     expect(page.crop, hasLength(8));
-    // Filterwechsel behält Zuschnitt.
+    // Changing the filter keeps the crop.
     await store.updatePage(doc, page, filter: PageFilter.original);
     expect(page.crop, hasLength(8));
     await store.updatePage(doc, page, clearCrop: true);
@@ -135,11 +153,11 @@ void main() {
     expect(Directory(store.docDir(doc)).existsSync(), isFalse);
   });
 
-  test('OCR-Aufbereitung entfernt Heftlinien, aber nicht die Schrift', () {
+  test('OCR preprocessing removes ruled lines but not the text', () {
     const w = 1200, h = 800;
     final image = img.Image(width: w, height: h);
     img.fill(image, color: img.ColorRgb8(235, 235, 230));
-    // Leicht schräge, 3 px dicke Heftlinien alle 80 px.
+    // Slightly slanted, 3 px thick ruled lines every 80 px.
     for (var base = 60; base < h - 30; base += 80) {
       for (var x = 0; x < w; x++) {
         final y0 = base + x * 20 ~/ w;
@@ -148,19 +166,19 @@ void main() {
         }
       }
     }
-    // "Schrift": dicker Block, der auf der Linie bei y≈140 sitzt.
+    // "Text": a thick block sitting on the line at y≈140.
     img.fillRect(image, x1: 300, y1: 100, x2: 420, y2: 143, color: img.ColorRgb8(20, 20, 20));
 
     final out = prepareForOcr(image);
-    // Linie fernab der Schrift ist weg.
+    // A line far away from the text is gone.
     expect(out.getPixel(900, 60 + 900 * 20 ~/ w + 1).r, greaterThan(200));
-    // Schrift bleibt dunkel, auch am unteren Rand, wo sie die Linie berührt.
+    // Text stays dark, also at the bottom edge where it touches the line.
     expect(out.getPixel(360, 120).r, lessThan(60));
     expect(out.getPixel(360, 142).r, lessThan(60));
   });
 
-  test('Perspektivkorrektur bildet das Viereck auf ein Rechteck ab', () {
-    // 400×400 grau, darin ein rotes Rechteck (100,100)-(300,200).
+  test('perspective correction maps the quad onto a rectangle', () {
+    // 400×400 gray with a red rectangle (100,100)-(300,200).
     final image = img.Image(width: 400, height: 400);
     img.fill(image, color: img.ColorRgb8(128, 128, 128));
     img.fillRect(image, x1: 100, y1: 100, x2: 300, y2: 200, color: img.ColorRgb8(255, 0, 0));
@@ -177,7 +195,7 @@ void main() {
     ]);
     expect(out.width, closeTo(200, 2));
     expect(out.height, closeTo(100, 2));
-    // Das Ergebnis ist vollständig rot.
+    // The result is completely red.
     for (final (x, y) in [
       (2, 2),
       (out.width - 3, 2),
@@ -189,8 +207,8 @@ void main() {
     }
   });
 
-  test('Perspektivkorrektur richtet ein schräges Viereck gerade', () {
-    // Weißes Bild mit schwarzem Trapez (perspektivisch verzerrtes Rechteck).
+  test('perspective correction straightens a slanted quad', () {
+    // White image with a black trapezoid (rectangle distorted by perspective).
     final image = img.Image(width: 500, height: 500);
     img.fill(image, color: img.ColorRgb8(255, 255, 255));
     final quad = [(150.0, 100.0), (350.0, 100.0), (450.0, 400.0), (50.0, 400.0)];
@@ -202,8 +220,8 @@ void main() {
     final out = warpPerspective(image, [
       for (final (x, y) in quad) ...[x / 499, y / 499],
     ]);
-    // Innen überall schwarz, auch in den Ecken (dort wäre bei falscher
-    // Abbildung weißer Hintergrund zu sehen).
+    // Black everywhere inside, also in the corners (with a wrong mapping the
+    // white background would show there).
     final m = 4;
     for (final (x, y) in [
       (m, m),
@@ -211,11 +229,11 @@ void main() {
       (out.width - m, out.height - m),
       (m, out.height - m),
     ]) {
-      expect(out.getPixel(x, y).r, lessThan(60), reason: 'Ecke ($x, $y)');
+      expect(out.getPixel(x, y).r, lessThan(60), reason: 'corner ($x, $y)');
     }
   });
 
-  test('Ordner: anlegen, verschieben, neu laden, löschen', () async {
+  test('folders: create, move, reload, delete', () async {
     final tmp = await Directory.systemTemp.createTemp('openscanner_folders');
     addTearDown(() => tmp.delete(recursive: true));
     final srcPath = p.join(tmp.path, 'input.jpg');
@@ -238,50 +256,47 @@ void main() {
 
     await reloaded.deleteFolder(reloaded.folders.single);
     expect(reloaded.folders, isEmpty);
-    expect(reloaded.documentsIn(null), hasLength(2), reason: 'Dokumente bleiben erhalten');
+    expect(reloaded.documentsIn(null), hasLength(2), reason: 'documents are kept');
   });
 
-  test(
-    'Unterschrift wird eingerechnet, bleibt bei Filterwechsel und lässt sich entfernen',
-    () async {
-      final tmp = await Directory.systemTemp.createTemp('openscanner_sign');
-      addTearDown(() => tmp.delete(recursive: true));
-      // Weiße Seite 400×400.
-      final srcPath = p.join(tmp.path, 'page.jpg');
-      File(srcPath).writeAsBytesSync(
-        img.encodeJpg(img.Image(width: 400, height: 400)..clear(img.ColorRgb8(255, 255, 255))),
-      );
-      // "Unterschrift": 100×50, links transparent, rechts schwarz.
-      final sig = img.Image(width: 100, height: 50, numChannels: 4);
-      img.fillRect(sig, x1: 50, y1: 0, x2: 99, y2: 49, color: img.ColorRgba8(0, 0, 0, 255));
-      final store = DocumentStore(root: Directory(p.join(tmp.path, 'store')));
-      await store.init();
-      final sigFile = await store.saveSignature(img.encodePng(sig));
-      expect(await store.signatures(), hasLength(1));
+  test('signature is composited, survives a filter change and can be removed', () async {
+    final tmp = await Directory.systemTemp.createTemp('openscanner_sign');
+    addTearDown(() => tmp.delete(recursive: true));
+    // White page 400×400.
+    final srcPath = p.join(tmp.path, 'page.jpg');
+    File(srcPath).writeAsBytesSync(
+      img.encodeJpg(img.Image(width: 400, height: 400)..clear(img.ColorRgb8(255, 255, 255))),
+    );
+    // "Signature": 100×50, transparent on the left, black on the right.
+    final sig = img.Image(width: 100, height: 50, numChannels: 4);
+    img.fillRect(sig, x1: 50, y1: 0, x2: 99, y2: 49, color: img.ColorRgba8(0, 0, 0, 255));
+    final store = DocumentStore(root: Directory(p.join(tmp.path, 'store')));
+    await store.init();
+    final sigFile = await store.saveSignature(img.encodePng(sig));
+    expect(await store.signatures(), hasLength(1));
 
-      final (doc, _) = await store.createDocument([srcPath]);
-      final page = doc.pages.single;
-      // Auf halbe Seitenbreite bei (0.25, 0.5): belegt x 100–300, y 200–300.
-      await store.addStamp(doc, page, sigFile, x: 0.25, y: 0.5, width: 0.5);
-      img.Image rendered() => img.decodeJpg(store.pageFile(doc, page).readAsBytesSync())!;
-      var out = rendered();
-      expect(out.getPixel(150, 250).r, greaterThan(230), reason: 'transparenter Teil');
-      expect(out.getPixel(250, 250).r, lessThan(40), reason: 'schwarzer Teil');
-      expect(out.getPixel(250, 150).r, greaterThan(230), reason: 'außerhalb');
+    final (doc, _) = await store.createDocument([srcPath]);
+    final page = doc.pages.single;
+    // Half the page width at (0.25, 0.5): covers x 100–300, y 200–300.
+    await store.addStamp(doc, page, sigFile, x: 0.25, y: 0.5, width: 0.5);
+    img.Image rendered() => img.decodeJpg(store.pageFile(doc, page).readAsBytesSync())!;
+    var out = rendered();
+    expect(out.getPixel(150, 250).r, greaterThan(230), reason: 'transparent part');
+    expect(out.getPixel(250, 250).r, lessThan(40), reason: 'black part');
+    expect(out.getPixel(250, 150).r, greaterThan(230), reason: 'outside');
 
-      await store.updatePage(doc, page, filter: PageFilter.grayscale);
-      expect(rendered().getPixel(250, 250).r, lessThan(40), reason: 'bleibt nach Filterwechsel');
+    await store.updatePage(doc, page, filter: PageFilter.grayscale);
+    expect(rendered().getPixel(250, 250).r, lessThan(40), reason: 'stays after a filter change');
 
-      await store.clearStamps(doc, page);
-      expect(rendered().getPixel(250, 250).r, greaterThan(230));
-      expect(page.stamps, isEmpty);
-    },
-  );
+    await store.clearStamps(doc, page);
+    expect(rendered().getPixel(250, 250).r, greaterThan(230));
+    expect(page.stamps, isEmpty);
+  });
 
-  test('Ausweis-Modus setzt Karten in Originalgröße auf A4', () async {
+  test('ID card mode places cards at original size on A4', () async {
     final tmp = await Directory.systemTemp.createTemp('openscanner_id');
     addTearDown(() => tmp.delete(recursive: true));
-    // Vorderseite quer (rot), Rückseite hochkant gescannt (blau).
+    // Front in landscape (red), back scanned in portrait (blue).
     final front = p.join(tmp.path, 'front.png');
     final back = p.join(tmp.path, 'back.png');
     File(front).writeAsBytesSync(
@@ -295,9 +310,9 @@ void main() {
     final page = img.decodeJpg(File(out).readAsBytesSync())!;
     expect((page.width, page.height), (kA4Width, kA4Height));
 
-    // Rote Fläche der Vorderseite vermessen: Breite muss 85,6 mm entsprechen.
+    // Measure the red area of the front: width must equal 85.6 mm.
     const pxPerMm = kA4Width / 210.0;
-    final row = (35 + 27) * pxPerMm ~/ 1; // Mitte der ersten Karte
+    final row = (35 + 27) * pxPerMm ~/ 1; // middle of the first card
     final redXs = [
       for (var x = 0; x < page.width; x++)
         if (page.getPixel(x, row).r > 150 && page.getPixel(x, row).b < 100) x,
@@ -305,18 +320,18 @@ void main() {
     final widthMm = (redXs.last - redXs.first + 1) / pxPerMm;
     expect(widthMm, closeTo(kIdCardWidthMm, 1.0));
 
-    // Rückseite liegt quer darunter (gedreht) und ist blau.
+    // The back lies below in landscape (rotated) and is blue.
     final row2 = ((35 + 54 + 15 + 27) * pxPerMm).round();
     final blueXs = [
       for (var x = 0; x < page.width; x++)
         if (page.getPixel(x, row2).b > 150 && page.getPixel(x, row2).r < 100) x,
     ];
     expect((blueXs.last - blueXs.first + 1) / pxPerMm, closeTo(kIdCardWidthMm, 1.0));
-    // Rand bleibt weiß.
+    // The margin stays white.
     expect(page.getPixel(20, 20).r, greaterThan(240));
   });
 
-  test('PDF mit Passwort ist AES-256-verschlüsselt und enthält keinen Klartext', () async {
+  test('password-protected PDF is AES-256 encrypted and contains no plaintext', () async {
     final tmp = await Directory.systemTemp.createTemp('openscanner_enc');
     addTearDown(() => tmp.delete(recursive: true));
     final jpg = p.join(tmp.path, 'page.jpg');
@@ -324,14 +339,14 @@ void main() {
     File(jpg).writeAsBytesSync(jpegBytes);
     final pages = [
       PdfPageInput(jpg, const [
-        OcrLine(text: 'Kontonummer', left: 0.1, top: 0.1, width: 0.5, height: 0.05),
+        OcrLine(text: 'Account number', left: 0.1, top: 0.1, width: 0.5, height: 0.05),
       ]),
     ];
 
     final plain = p.join(tmp.path, 'plain.pdf');
     final locked = p.join(tmp.path, 'locked.pdf');
-    await ExportService.writePdf(pages, plain, 'Titel');
-    await ExportService.writePdf(pages, locked, 'Titel', password: 'geheim123');
+    await ExportService.writePdf(pages, plain, 'Confidential report');
+    await ExportService.writePdf(pages, locked, 'Confidential report', password: 'secret123');
 
     bool hasBytes(List<int> hay, List<int> needle) {
       outer:
@@ -348,15 +363,15 @@ void main() {
     final lockedBytes = File(locked).readAsBytesSync();
     final jpegHead = jpegBytes.sublist(0, 32);
     expect(hasBytes(plainBytes, jpegHead), isTrue);
-    expect(hasBytes(lockedBytes, jpegHead), isFalse, reason: 'Bild muss verschlüsselt sein');
+    expect(hasBytes(lockedBytes, jpegHead), isFalse, reason: 'image must be encrypted');
     final text = latin1.decode(lockedBytes, allowInvalid: true);
     expect(text, contains('/Encrypt'));
     expect(text, contains('/AESV3'));
     expect(text, contains('/R 6'));
-    expect(text, isNot(contains('Titel')), reason: 'Metadaten verschlüsselt');
+    expect(text, isNot(contains('Confidential report')), reason: 'metadata encrypted');
   });
 
-  test('Algorithmus 2.B ist deterministisch und passwortabhängig', () {
+  test('algorithm 2.B is deterministic and password dependent', () {
     final salt = Uint8List.fromList(List.generate(8, (i) => i));
     final a = PdfAes256Encryption.hash2B(Uint8List.fromList('abc'.codeUnits), salt, null);
     final b = PdfAes256Encryption.hash2B(Uint8List.fromList('abc'.codeUnits), salt, null);
@@ -366,7 +381,7 @@ void main() {
     expect(a, isNot(c));
   });
 
-  group('KI-Texterkennung', () {
+  group('AI text recognition', () {
     late Directory tmp;
     late File image;
     setUp(() async {
@@ -376,7 +391,7 @@ void main() {
     });
     tearDown(() => tmp.delete(recursive: true));
 
-    test('sendet Bild, Modell und Schlüssel und liest die Antwort', () async {
+    test('sends image, model and key and reads the response', () async {
       late http.Request sent;
       final client = MockClient((req) async {
         sent = req;
@@ -384,7 +399,7 @@ void main() {
           jsonEncode({
             'choices': [
               {
-                'message': {'role': 'assistant', 'content': '  Zustimmen\n• Aus meiner Sicht …  '},
+                'message': {'role': 'assistant', 'content': '  Agree\n• In my view …  '},
               },
             ],
           }),
@@ -395,12 +410,12 @@ void main() {
       final text = await AiOcrService.transcribe(
         image,
         settings: AiSettings(baseUrl: 'https://example.test/v1/', model: 'test-model'),
-        key: 'sk-geheim',
+        key: 'sk-secret',
         client: client,
       );
-      expect(text, 'Zustimmen\n• Aus meiner Sicht …');
+      expect(text, 'Agree\n• In my view …');
       expect(sent.url.toString(), 'https://example.test/v1/chat/completions');
-      expect(sent.headers['Authorization'], 'Bearer sk-geheim');
+      expect(sent.headers['Authorization'], 'Bearer sk-secret');
       final body = jsonDecode(sent.body) as Map<String, dynamic>;
       expect(body['model'], 'test-model');
       final content = (body['messages'] as List).first['content'] as List;
@@ -409,7 +424,7 @@ void main() {
       expect(base64Decode(url.split(',').last), image.readAsBytesSync());
     });
 
-    test('ohne Schlüssel kein Authorization-Header (lokaler Server)', () async {
+    test('no Authorization header without a key (local server)', () async {
       late http.Request sent;
       final client = MockClient((req) async {
         sent = req;
@@ -432,8 +447,8 @@ void main() {
       expect(sent.headers.containsKey('Authorization'), isFalse);
     });
 
-    test('verständliche Fehlermeldungen', () async {
-      Future<String> errorFor(int code, String body) async {
+    test('error kinds and server details', () async {
+      Future<AiOcrException> errorFor(int code, String body) async {
         try {
           await AiOcrService.transcribe(
             image,
@@ -442,9 +457,9 @@ void main() {
             client: MockClient((_) async => http.Response(body, code)),
           );
         } on AiOcrException catch (e) {
-          return e.message;
+          return e;
         }
-        fail('keine Ausnahme');
+        fail('no exception');
       }
 
       expect(
@@ -454,13 +469,29 @@ void main() {
             'error': {'message': 'Incorrect API key'},
           }),
         ),
-        allOf(contains('Schlüssel ungültig'), contains('Incorrect API key')),
+        isA<AiOcrException>()
+            .having((e) => e.kind, 'kind', AiOcrError.unauthorized)
+            .having((e) => e.detail, 'detail', 'Incorrect API key'),
       );
-      expect(await errorFor(429, '{}'), contains('Rate-Limit'));
-      expect(await errorFor(500, 'kaputt'), contains('500'));
+      expect((await errorFor(429, '{}')).kind, AiOcrError.rateLimited);
+      final server = await errorFor(500, 'broken');
+      expect(server.kind, AiOcrError.server);
+      expect(server.statusCode, 500);
+
+      final en = lookupAppLocalizations(const Locale('en'));
+      final de = lookupAppLocalizations(const Locale('de'));
+      final unauthorized = await errorFor(
+        401,
+        jsonEncode({
+          'error': {'message': 'Incorrect API key'},
+        }),
+      );
+      expect(describeError(en, unauthorized), 'API key invalid or missing.\nIncorrect API key');
+      expect(describeError(de, unauthorized), startsWith('API-Schlüssel ungültig'));
+      expect(describeError(de, server), contains('500'));
     });
 
-    test('Antwortformate', () {
+    test('response formats', () {
       expect(
         AiOcrService.parseCompletion(
           jsonEncode({
@@ -483,25 +514,29 @@ void main() {
           jsonEncode({
             'choices': [
               {
-                'message': {'content': null, 'refusal': 'Nein.'},
+                'message': {'content': null, 'refusal': 'No.'},
               },
             ],
           }),
         ),
-        throwsA(isA<AiOcrException>().having((e) => e.message, 'message', 'Nein.')),
+        throwsA(
+          isA<AiOcrException>()
+              .having((e) => e.kind, 'kind', AiOcrError.noText)
+              .having((e) => e.detail, 'detail', 'No.'),
+        ),
       );
     });
 
-    test('KI-Text bleibt im Index erhalten', () {
-      final page = ScanPage(id: 'x', originalFile: 'o.jpg', renderedFile: 'r.jpg', aiText: 'Hallo');
+    test('AI text is kept in the index', () {
+      final page = ScanPage(id: 'x', originalFile: 'o.jpg', renderedFile: 'r.jpg', aiText: 'Hello');
       final back = ScanPage.fromJson(jsonDecode(jsonEncode(page.toJson())) as Map<String, dynamic>);
-      expect(back.aiText, 'Hallo');
+      expect(back.aiText, 'Hello');
     });
   });
 
-  group('Live-Scanner', () {
-    // Dunkler Hintergrund mit hellem, perspektivisch verzerrtem Blatt, auf
-    // dem je nach [seed] andere „Textzeilen“ (dunkle Balken) stehen.
+  group('live scanner', () {
+    // Dark background with a bright sheet distorted by perspective, carrying
+    // different "text lines" (dark bars) depending on [seed].
     GrayImage scene(List<double> quad, int seed, {int w = 240, int h = 320}) {
       final r = math.Random(seed);
       const pw = 300;
@@ -544,17 +579,17 @@ void main() {
     const quadA = [0.15, 0.12, 0.85, 0.15, 0.88, 0.88, 0.12, 0.85];
     const quadB = [0.22, 0.18, 0.80, 0.10, 0.90, 0.82, 0.18, 0.92];
 
-    test('erkennt die Ecken eines schrägen Blatts', () {
+    test('detects the corners of a slanted sheet', () {
       for (final q in [quadA, quadB]) {
         final found = detectPage(scene(q, 1));
         expect(found, isNotNull);
         for (var i = 0; i < 8; i++) {
-          expect((found![i] - q[i]).abs(), lessThan(0.02), reason: 'Koordinate $i');
+          expect((found![i] - q[i]).abs(), lessThan(0.02), reason: 'coordinate $i');
         }
       }
     });
 
-    test('kein Blatt → keine Erkennung', () {
+    test('no sheet → no detection', () {
       final g = scene(const [0, 0, 0.01, 0, 0.01, 0.01, 0, 0.01], 1);
       expect(detectPage(g), isNull);
       expect(
@@ -563,7 +598,7 @@ void main() {
       );
     });
 
-    test('gleiche Seite ähnlich, andere Seite nicht', () {
+    test('same page similar, different page not', () {
       PageFingerprint fp(List<double> q, int seed) {
         final g = scene(q, seed);
         return PageFingerprint(pageSignature(g, detectPage(g)!));
@@ -578,21 +613,21 @@ void main() {
       expect(isDuplicate(a1, b), isFalse);
     });
 
-    test('Text entscheidet, wenn genug Wörter erkannt wurden', () {
+    test('text decides when enough words were recognized', () {
       final sig = Float32List(kSignatureSide * kSignatureSide)..[0] = 1;
       final other = Float32List(kSignatureSide * kSignatureSide)..[1] = 1;
-      final textA = wordSet(List.generate(20, (i) => 'Wort$i').join(' '));
-      final textB = wordSet(List.generate(20, (i) => 'Anders$i').join(' '));
-      // Bild verschieden, Text gleich → doppelt
+      final textA = wordSet(List.generate(20, (i) => 'word$i').join(' '));
+      final textB = wordSet(List.generate(20, (i) => 'other$i').join(' '));
+      // Different image, same text → duplicate
       expect(isDuplicate(PageFingerprint(sig, textA), PageFingerprint(other, textA)), isTrue);
-      // Bild gleich (z. B. gleiches Formular), Text verschieden → nicht doppelt
+      // Same image (e.g. same form), different text → not a duplicate
       expect(
         isDuplicate(
           PageFingerprint(sig, textA),
           PageFingerprint(Float32List.fromList(sig.map((v) => v * 0.99).toList()), textB),
         ),
         isTrue,
-        reason: 'praktisch identisches Bild (≥ 0.97) bleibt doppelt',
+        reason: 'practically identical image (≥ 0.97) stays a duplicate',
       );
       final similar = Float32List(kSignatureSide * kSignatureSide)
         ..[0] = 0.9
@@ -601,15 +636,15 @@ void main() {
       expect(isDuplicate(PageFingerprint(sig), PageFingerprint(similar)), isTrue);
     });
 
-    test('YUV: Papier bleibt hell, Haut wird dunkel', () {
-      // 2 × 1 Pixel: links weiß (Y 220, neutral), rechts hautfarben
+    test('YUV: paper stays bright, skin turns dark', () {
+      // 2 × 1 pixels: white on the left (Y 220, neutral), skin-colored on the right
       // (≈ RGB 220/160/120 → Y 172, U 101, V 162).
       final y = Uint8List.fromList([220, 172]);
       final u = Uint8List.fromList([128, 101]);
       final v = Uint8List.fromList([128, 162]);
-      // Je Pixel eigener UV-Wert (Abstand 1, ohne Unterabtastung im Test
-      // über uvPixelStride auf Halbpixel-Index): x>>1 → beide 0, daher
-      // getrennt prüfen.
+      // Own UV value per pixel (stride 1, no subsampling in the test; via
+      // uvPixelStride on the half-pixel index): x>>1 → both 0, hence
+      // checked separately.
       GrayImage px(int i) => sampleLuma(
         Uint8List.fromList([y[i]]),
         width: 1,
@@ -623,8 +658,8 @@ void main() {
       expect(px(1).data.first, lessThan(135));
     });
 
-    test('Kamerabild wird verkleinert und gedreht', () {
-      // 4 × 2-Bild, Zeilenabstand 5 (Padding), Werte = Index
+    test('camera frame is downscaled and rotated', () {
+      // 4 × 2 image, row stride 5 (padding), values = index
       final bytes = Uint8List.fromList([0, 1, 2, 3, 99, 4, 5, 6, 7, 99]);
       final g = sampleLuma(
         bytes,
@@ -635,7 +670,7 @@ void main() {
         quarterTurns: 1,
       );
       expect((g.width, g.height), (2, 4));
-      // Um 90° im Uhrzeigersinn: erste Zeile = linke Spalte von unten nach oben
+      // Rotated 90° clockwise: first row = left column from bottom to top
       expect(g.data, [4, 0, 5, 1, 6, 2, 7, 3]);
     });
   });

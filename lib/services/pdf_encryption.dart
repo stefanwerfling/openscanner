@@ -1,5 +1,5 @@
-// Das pdf-Paket exportiert die Grundtypen für eigene Verschlüsselung nicht
-// öffentlich, stellt aber die abstrakte Klasse PdfEncryption bereit.
+// The pdf package does not publicly export the base types needed for custom
+// encryption, but it does provide the abstract PdfEncryption class.
 // ignore_for_file: implementation_imports
 
 import 'dart:convert';
@@ -14,13 +14,12 @@ import 'package:pdf/src/pdf/format/object_base.dart';
 import 'package:pdf/src/pdf/format/string.dart';
 import 'package:pointycastle/export.dart';
 
-/// PDF-Passwortschutz nach ISO 32000-2 („Standard Security Handler“,
-/// Revision 6, AES-256 / AESV3).
+/// PDF password protection per ISO 32000-2 ("Standard Security Handler",
+/// revision 6, AES-256 / AESV3).
 ///
-/// Ein zufälliger 256-Bit-Dateischlüssel verschlüsselt alle Strings und
-/// Streams (AES-256-CBC, zufälliger IV, PKCS#7). Der Schlüssel selbst wird
-/// mit dem aus dem Passwort abgeleiteten Schlüssel (Algorithmus 2.B)
-/// verschlüsselt in /UE bzw. /OE abgelegt.
+/// A random 256-bit file key encrypts all strings and streams (AES-256-CBC,
+/// random IV, PKCS#7). The key itself is stored in /UE and /OE, encrypted
+/// with the key derived from the password (algorithm 2.B).
 class PdfAes256Encryption extends PdfEncryption {
   PdfAes256Encryption(
     super.pdfDocument, {
@@ -30,8 +29,8 @@ class PdfAes256Encryption extends PdfEncryption {
   }) : _random = random ?? Random.secure() {
     _fileKey = _randomBytes(32);
     final user = _password(userPassword);
-    // Ohne eigenes Besitzerpasswort ein zufälliges verwenden, damit niemand
-    // ohne das Benutzerpasswort an den Schlüssel kommt.
+    // Without an explicit owner password use a random one, so nobody can
+    // get at the key without the user password.
     final owner = _password(ownerPassword ?? base64Encode(_randomBytes(24)));
 
     final uValidationSalt = _randomBytes(8);
@@ -44,13 +43,13 @@ class PdfAes256Encryption extends PdfEncryption {
     final o = _concat([hash2B(owner, oValidationSalt, u), oValidationSalt, oKeySalt]);
     final oe = _aesCbcNoPadding(hash2B(owner, oKeySalt, u), Uint8List(16), _fileKey);
 
-    // Alle Rechte erlaubt (Drucken, Kopieren …); der Schutz ist das Öffnen.
+    // All permissions granted (printing, copying …); the protection is opening.
     const permissions = -4;
     final perms = Uint8List(16)
       ..buffer.asByteData().setInt32(0, permissions, Endian.little)
       ..setRange(4, 8, [0xFF, 0xFF, 0xFF, 0xFF])
       ..[8] =
-          0x54 // 'T': Metadaten werden verschlüsselt
+          0x54 // 'T': metadata is encrypted
       ..setRange(9, 12, ascii.encode('adb'))
       ..setRange(12, 16, _randomBytes(4));
     final permsEnc = _aesEcbBlock(_fileKey, perms);
@@ -96,14 +95,14 @@ class PdfAes256Encryption extends PdfEncryption {
   Uint8List _randomBytes(int n) =>
       Uint8List.fromList(List.generate(n, (_) => _random.nextInt(256)));
 
-  /// Passwort als UTF-8, höchstens 127 Bytes (ISO 32000-2, 7.6.4.3.3).
+  /// Password as UTF-8, at most 127 bytes (ISO 32000-2, 7.6.4.3.3).
   static Uint8List _password(String pw) {
     final bytes = utf8.encode(pw);
     return Uint8List.fromList(bytes.length > 127 ? bytes.sublist(0, 127) : bytes);
   }
 
-  /// Algorithmus 2.B aus ISO 32000-2: gehärteter Hash aus Passwort, Salz und
-  /// (beim Besitzerpasswort) den 48 Bytes von /U.
+  /// Algorithm 2.B from ISO 32000-2: hardened hash of password, salt and
+  /// (for the owner password) the 48 bytes of /U.
   static Uint8List hash2B(Uint8List password, Uint8List salt, Uint8List? userKey) {
     final u = userKey ?? Uint8List(0);
     var k = SHA256Digest().process(_concat([password, salt, u]));

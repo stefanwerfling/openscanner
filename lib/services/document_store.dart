@@ -12,18 +12,18 @@ import 'ai_ocr_service.dart';
 import 'image_processing.dart';
 import 'ocr_service.dart';
 
-/// Ergebnis beim Hinzufügen von Bildern.
+/// Result of adding images.
 class AddPagesResult {
   const AddPagesResult(this.added, this.failed);
   final int added;
   final int failed;
 }
 
-/// Verwaltet alle Dokumente und speichert sie lokal auf dem Gerät.
+/// Manages all documents and stores them locally on the device.
 ///
-/// Aufbau auf der Platte:
+/// Layout on disk:
 ///   `<AppDocuments>/openscanner/index.json`
-///   `<AppDocuments>/openscanner/docs/<docId>/<Seitendateien>`
+///   `<AppDocuments>/openscanner/docs/<docId>/<page files>`
 class DocumentStore extends ChangeNotifier {
   DocumentStore({Directory? root}) : _rootOverride = root;
 
@@ -65,7 +65,7 @@ class DocumentStore extends ChangeNotifier {
           ),
         );
       } catch (e) {
-        debugPrint('Index konnte nicht gelesen werden: $e');
+        debugPrint('Could not read index: $e');
       }
     }
     notifyListeners();
@@ -108,10 +108,10 @@ class DocumentStore extends ChangeNotifier {
     return 'Scan ${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}.${two(t.minute)}';
   }
 
-  /// Legt ein neues Dokument aus den Bildern unter [imagePaths] an.
+  /// Creates a new document from the images at [imagePaths].
   ///
-  /// Optional je Bild ein Zuschnitt ([crops], gleiche Länge wie
-  /// [imagePaths]) und ein gemeinsamer [filter].
+  /// Optionally a crop per image ([crops], same length as [imagePaths]) and
+  /// a common [filter].
   Future<(ScanDocument, AddPagesResult)> createDocument(
     List<String> imagePaths, {
     String? name,
@@ -182,7 +182,7 @@ class DocumentStore extends ChangeNotifier {
         );
         added++;
       } catch (e) {
-        debugPrint('Bild $path konnte nicht importiert werden: $e');
+        debugPrint('Could not import image $path: $e');
         if (await original.exists()) await original.delete();
         failed++;
       }
@@ -190,9 +190,9 @@ class DocumentStore extends ChangeNotifier {
     return AddPagesResult(added, failed);
   }
 
-  /// Berechnet die Seite mit geändertem Filter, Drehung oder Zuschnitt neu.
-  /// Nicht angegebene Werte bleiben erhalten; [clearCrop] entfernt den
-  /// Zuschnitt. Ändert sich die Geometrie, wird der erkannte Text verworfen.
+  /// Re-renders the page with a changed filter, rotation or crop. Values
+  /// not given are kept; [clearCrop] removes the crop. If the geometry
+  /// changes, the recognized text is discarded.
   Future<void> updatePage(
     ScanDocument doc,
     ScanPage page, {
@@ -247,7 +247,7 @@ class DocumentStore extends ChangeNotifier {
     if (geometryChanged) await _clearOcr(doc, page);
   }
 
-  // --- Texterkennung -------------------------------------------------------
+  // --- Text recognition ---------------------------------------------------
 
   OcrInput ocrInput(ScanDocument doc, ScanPage page) =>
       OcrInput(originalFile(doc, page).path, page.rotation, page.crop);
@@ -273,9 +273,8 @@ class DocumentStore extends ChangeNotifier {
     }
   }
 
-  /// Liefert den erkannten Text für [pages]. Gespeicherte Ergebnisse werden
-  /// wiederverwendet (außer bei [force]); fehlende Seiten werden erkannt und
-  /// gespeichert.
+  /// Returns the recognized text for [pages]. Stored results are reused
+  /// (unless [force]); missing pages are recognized and stored.
   Future<List<PageOcr>> ensureOcr(
     ScanDocument doc,
     List<ScanPage> pages, {
@@ -300,9 +299,9 @@ class DocumentStore extends ChangeNotifier {
     return results.cast<PageOcr>();
   }
 
-  /// KI-Texterkennung für [pages]. Vorhandene Ergebnisse werden
-  /// wiederverwendet (außer bei [force]). Gesendet wird das Original mit
-  /// Zuschnitt und Drehung, ohne Filter, auf 2048 px verkleinert.
+  /// AI text recognition for [pages]. Existing results are reused (unless
+  /// [force]). The original is sent with crop and rotation, without filter,
+  /// scaled down to 2048 px.
   Future<List<String>> ensureAiText(
     ScanDocument doc,
     List<ScanPage> pages, {
@@ -383,7 +382,7 @@ class DocumentStore extends ChangeNotifier {
     await _commit(null);
   }
 
-  // --- Ordner ---------------------------------------------------------------
+  // --- Folders --------------------------------------------------------------
 
   ScanFolder? folderById(String? id) {
     for (final f in _folders) {
@@ -395,7 +394,7 @@ class DocumentStore extends ChangeNotifier {
   Future<ScanFolder> createFolder(String name) async {
     final folder = ScanFolder(
       id: _uuid.v4(),
-      name: name.trim().isEmpty ? 'Neuer Ordner' : name.trim(),
+      name: name.trim().isEmpty ? 'New folder' : name.trim(),
       createdAt: DateTime.now(),
     );
     _folders.add(folder);
@@ -408,7 +407,7 @@ class DocumentStore extends ChangeNotifier {
     await _commit(null);
   }
 
-  /// Löscht den Ordner; enthaltene Dokumente wandern auf die Hauptebene.
+  /// Deletes the folder; documents in it move to the top level.
   Future<void> deleteFolder(ScanFolder folder) async {
     _folders.remove(folder);
     for (final d in _documents) {
@@ -422,11 +421,11 @@ class DocumentStore extends ChangeNotifier {
     await _commit(null);
   }
 
-  // --- Unterschriften -------------------------------------------------------
+  // --- Signatures -----------------------------------------------------------
 
   Directory get _signatureDir => Directory(p.join(_root.path, 'signatures'));
 
-  /// Gespeicherte Unterschriften (PNG mit transparentem Hintergrund).
+  /// Saved signatures (PNG with transparent background).
   Future<List<File>> signatures() async {
     if (!await _signatureDir.exists()) return [];
     final files = await _signatureDir
@@ -455,8 +454,8 @@ class DocumentStore extends ChangeNotifier {
     for (final st in page.stamps) StampSpec(p.join(docDir(doc), st.file), st.x, st.y, st.width),
   ];
 
-  /// Legt [image] (z. B. eine Unterschrift) an die relative Position auf die
-  /// Seite. Das Bild wird ins Dokument kopiert.
+  /// Places [image] (e.g. a signature) at the relative position on the
+  /// page. The image is copied into the document.
   Future<void> addStamp(
     ScanDocument doc,
     ScanPage page,

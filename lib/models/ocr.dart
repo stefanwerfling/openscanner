@@ -1,4 +1,4 @@
-/// Eine erkannte Textzeile mit Position relativ (0–1) zum Seitenbild.
+/// A recognized line of text with its position relative (0–1) to the page image.
 class OcrLine {
   const OcrLine({
     required this.text,
@@ -25,7 +25,7 @@ class OcrLine {
   Map<String, dynamic> toJson() => {'t': text, 'l': left, 'y': top, 'w': width, 'h': height};
 }
 
-/// Ergebnis der Texterkennung für eine Seite.
+/// Text recognition result for one page.
 class PageOcr {
   const PageOcr({required this.text, required this.lines});
 

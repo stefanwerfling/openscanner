@@ -7,14 +7,14 @@ import 'package:image/image.dart' as img;
 
 import '../models/document.dart';
 
-/// Maximale Kantenlänge gespeicherter Seiten (entspricht A4 bei ca. 300 dpi).
+/// Maximum edge length of stored pages (about A4 at 300 dpi).
 const int kMaxPageSide = 3508;
 
-/// Liest [src] und wendet Zuschnitt, Größenbegrenzung und Drehung an.
+/// Reads [src] and applies crop, size limit and rotation.
 ///
-/// [crop] enthält 8 Werte (x/y für oben links, oben rechts, unten rechts,
-/// unten links), relativ (0–1) zum EXIF-korrigierten Originalbild. `null`
-/// bedeutet: ganzes Bild.
+/// [crop] contains 8 values (x/y for top left, top right, bottom right,
+/// bottom left), relative (0–1) to the EXIF-corrected original image.
+/// `null` means: whole image.
 img.Image _loadGeometry(
   String src,
   List<double>? crop,
@@ -24,7 +24,7 @@ img.Image _loadGeometry(
 }) {
   final decoded = img.decodeImage(File(src).readAsBytesSync());
   if (decoded == null) {
-    throw const FormatException('Bildformat wird nicht unterstützt');
+    throw const FormatException('Unsupported image format');
   }
   var image = img.bakeOrientation(decoded);
   if (crop != null && crop.length == 8) {
@@ -43,10 +43,10 @@ img.Image _loadGeometry(
   return image;
 }
 
-/// Liest [src], wendet Zuschnitt, Drehung und Filter an und schreibt ein
-/// JPEG nach [dst].
+/// Reads [src], applies crop, rotation and filter and writes a JPEG to
+/// [dst].
 ///
-/// Läuft in einem eigenen Isolate, damit die Oberfläche flüssig bleibt.
+/// Runs in its own isolate so the UI stays smooth.
 Future<void> renderPageFile({
   required String src,
   required String dst,
@@ -67,7 +67,7 @@ Future<void> renderPageFile({
   });
 }
 
-/// Ein aufzulegendes Bild mit absolutem Pfad und relativer Position/Breite.
+/// An image to overlay, with absolute path and relative position/width.
 class StampSpec {
   const StampSpec(this.path, this.x, this.y, this.width);
   final String path;
@@ -76,7 +76,7 @@ class StampSpec {
   final double width;
 }
 
-/// Legt das (transparente) Bild aus [stamp] auf [page].
+/// Draws the (transparent) image from [stamp] onto [page].
 img.Image applyStamp(img.Image page, StampSpec stamp) {
   final decoded = img.decodeImage(File(stamp.path).readAsBytesSync());
   if (decoded == null) return page;
@@ -96,8 +96,8 @@ img.Image applyStamp(img.Image page, StampSpec stamp) {
   );
 }
 
-/// Entzerrt das Viereck [quad] (relativ, siehe [_loadGeometry]) zu einem
-/// Rechteck. Die Ausgabegröße ergibt sich aus den Kantenlängen, begrenzt auf
+/// Rectifies the quad [quad] (relative, see [_loadGeometry]) into a
+/// rectangle. The output size follows from the edge lengths, limited to
 /// [maxSide].
 img.Image warpPerspective(img.Image source, List<double> quad, {int maxSide = kMaxPageSide}) {
   final src = source.format == img.Format.uint8 && source.numChannels == 3
@@ -114,7 +114,7 @@ img.Image warpPerspective(img.Image source, List<double> quad, {int maxSide = kM
   final w = math.max(1, (outW * scale).round());
   final h = math.max(1, (outH * scale).round());
 
-  // Homographie vom Zielrechteck auf das Quellviereck.
+  // Homography from the target rectangle to the source quad.
   final hm = homography([
     (0.0, 0.0),
     ((w - 1).toDouble(), 0.0),
@@ -150,8 +150,8 @@ img.Image warpPerspective(img.Image source, List<double> quad, {int maxSide = kM
   return img.Image.fromBytes(width: w, height: h, bytes: out.buffer, numChannels: 3);
 }
 
-/// Löst die 8 Unbekannten der Homographie, die [from] auf [to] abbildet
-/// (Gauß-Elimination). Ergebnis: [a, b, c, d, e, f, g, h] mit
+/// Solves the 8 unknowns of the homography mapping [from] to [to]
+/// (Gaussian elimination). Result: [a, b, c, d, e, f, g, h] with
 /// x' = (ax + by + c) / (gx + hy + 1), y' = (dx + ey + f) / (gx + hy + 1).
 List<double> homography(List<(double, double)> from, List<(double, double)> to) {
   final m = List.generate(8, (_) => List<double>.filled(9, 0));
@@ -170,7 +170,7 @@ List<double> homography(List<(double, double)> from, List<(double, double)> to) 
     m[col] = m[pivot];
     m[pivot] = tmp;
     final pv = m[col][col];
-    if (pv.abs() < 1e-12) throw const FormatException('Ungültiger Zuschnitt');
+    if (pv.abs() < 1e-12) throw const FormatException('Invalid crop');
     for (var k = col; k < 9; k++) {
       m[col][k] /= pv;
     }
@@ -186,7 +186,7 @@ List<double> homography(List<(double, double)> from, List<(double, double)> to) 
   return [for (var r = 0; r < 8; r++) m[r][8]];
 }
 
-/// Wendet [filter] auf [source] an und gibt ein neues RGB-Bild zurück.
+/// Applies [filter] to [source] and returns a new RGB image.
 img.Image applyFilter(img.Image source, PageFilter filter) {
   if (filter == PageFilter.original) return source;
 
@@ -233,7 +233,7 @@ img.Image applyFilter(img.Image source, PageFilter filter) {
   return img.Image.fromBytes(width: w, height: h, bytes: out.buffer, numChannels: 3);
 }
 
-/// Kontrastkurve für den "Verbessert"-Filter: Papier wird weiß, Schrift dunkler.
+/// Contrast curve for the "enhanced" filter: paper turns white, text darker.
 Uint8List _enhanceLut() {
   final lut = Uint8List(256);
   for (var v = 0; v < 256; v++) {
@@ -243,12 +243,12 @@ Uint8List _enhanceLut() {
   return lut;
 }
 
-/// Schätzt die Papierhelligkeit für jedes Pixel.
+/// Estimates the paper brightness for every pixel.
 ///
-/// Das Bild wird in Blöcke unterteilt, pro Block der hellste Wert genommen,
-/// das Raster geweitet und geglättet und anschließend bilinear auf die volle
-/// Größe interpoliert. Teilt man ein Pixel durch diesen Wert, verschwinden
-/// Schatten und ungleichmäßige Beleuchtung.
+/// The image is divided into blocks, the brightest value is taken per
+/// block, the grid is dilated and smoothed and then bilinearly interpolated
+/// to full size. Dividing a pixel by this value removes shadows and
+/// uneven lighting.
 Float32List _estimateBackground(Uint8List lum, int w, int h) {
   final bs = math.max(8, (math.max(w, h) / 48).ceil());
   final gw = (w / bs).ceil();
@@ -275,7 +275,7 @@ Float32List _estimateBackground(Uint8List lum, int w, int h) {
   grid = _filter3x3(grid, gw, gh, useMax: false);
   grid = _filter3x3(grid, gw, gh, useMax: false);
 
-  // Untergrenze verhindert extremes Aufhellen dunkler Fotos.
+  // Lower bound prevents extreme brightening of dark photos.
   for (var i = 0; i < grid.length; i++) {
     if (grid[i] < 60) grid[i] = 60;
   }
@@ -335,20 +335,20 @@ Float32List _filter3x3(Float32List src, int w, int h, {required bool useMax}) {
   return out;
 }
 
-/// Varianten eines Bildes, die der Texterkennung angeboten werden.
+/// Variants of an image offered to text recognition.
 enum OcrVariant {
-  /// Unverändertes Foto (nur gedreht).
+  /// Unmodified photo (only rotated).
   plain,
 
-  /// Beleuchtung ausgeglichen, Kontrast verstärkt, Graustufen.
+  /// Lighting normalized, contrast increased, grayscale.
   normalized,
 
-  /// Wie [normalized], zusätzlich Heft- und Tabellenlinien entfernt.
+  /// Like [normalized], additionally with ruled and table lines removed.
   noLines,
 }
 
-/// Erzeugt aus [src] ein für die Texterkennung aufbereitetes JPEG unter [dst]
-/// und liefert dessen Breite und Höhe.
+/// Creates a JPEG at [dst] prepared for text recognition from [src] and
+/// returns its width and height.
 Future<(int, int)> renderOcrFile({
   required String src,
   required String dst,
@@ -357,7 +357,7 @@ Future<(int, int)> renderOcrFile({
   List<double>? crop,
 }) {
   return Isolate.run(() {
-    // ML Kit arbeitet am besten, wenn Zeichen 20–40 px hoch sind.
+    // ML Kit works best when characters are 20–40 px tall.
     var image = _loadGeometry(src, crop, rotation, 3000, minSide: 3000);
     if (variant != OcrVariant.plain) {
       image = prepareForOcr(image, removeLines: variant == OcrVariant.noLines);
@@ -367,8 +367,8 @@ Future<(int, int)> renderOcrFile({
   });
 }
 
-/// Graustufenbild mit ausgeglichener Beleuchtung; optional ohne lange
-/// waagerechte und senkrechte Linien (liniertes/kariertes Papier, Tabellen).
+/// Grayscale image with normalized lighting; optionally without long
+/// horizontal and vertical lines (ruled/squared paper, tables).
 img.Image prepareForOcr(img.Image source, {bool removeLines = true}) {
   final src = source.format == img.Format.uint8 && source.numChannels == 3
       ? source
@@ -398,9 +398,9 @@ img.Image prepareForOcr(img.Image source, {bool removeLines = true}) {
     }
     final side = math.max(w, h);
     for (final horizontal in [true, false]) {
-      // Waagerechte Linien sind durch die Perspektive oft schräg und zerfallen
-      // in kürzere Stücke; senkrechte Schriftstriche dürfen nicht als Linie
-      // gelten, daher dort eine deutlich größere Mindestlänge.
+      // Horizontal lines are often slanted due to perspective and break into
+      // shorter pieces; vertical text strokes must not count as lines, hence a
+      // much larger minimum length there.
       final minRun = horizontal ? math.max(30, side ~/ 60) : math.max(60, side ~/ 12);
       final mask = Uint8List(n);
       _markLongRuns(dark, mask, w, h, minRun: minRun, horizontal: horizontal);
@@ -415,9 +415,9 @@ img.Image prepareForOcr(img.Image source, {bool removeLines = true}) {
   return img.Image.fromBytes(width: w, height: h, bytes: out.buffer, numChannels: 3);
 }
 
-/// Markiert dunkle Läufe mit mindestens [minRun] Pixeln Länge in [mask].
-/// Kleine Lücken (bis 2 px) innerhalb eines Laufs werden überbrückt, damit
-/// leicht schräge oder unterbrochene Linien erkannt werden.
+/// Marks dark runs of at least [minRun] pixels in [mask].
+/// Small gaps (up to 2 px) within a run are bridged so that slightly
+/// slanted or interrupted lines are detected.
 void _markLongRuns(
   Uint8List dark,
   Uint8List mask,
@@ -459,10 +459,10 @@ void _markLongRuns(
   }
 }
 
-/// Entfernt Linien: Quer zur Linienrichtung wird jeder dunkle Abschnitt, der
-/// ein Linienpixel enthält und nicht dicker als die Linie selbst ist, weiß
-/// gefärbt. Dort, wo Schrift auf der Linie liegt, ist der Abschnitt dicker
-/// und bleibt erhalten.
+/// Removes lines: across the line direction, every dark segment that
+/// contains a line pixel and is not thicker than the line itself is
+/// painted white. Where text lies on the line, the segment is thicker and
+/// is kept.
 void _clearThinRuns(
   Uint8List dark,
   Uint8List mask,
@@ -471,12 +471,12 @@ void _clearThinRuns(
   int h, {
   required bool horizontal,
 }) {
-  // Quer zur Linie laufen: bei waagerechten Linien spaltenweise.
+  // Walk across the line: column by column for horizontal lines.
   final outer = horizontal ? w : h;
   final inner = horizontal ? h : w;
   int idx(int o, int k) => horizontal ? k * w + o : o * w + k;
 
-  // Typische Liniendicke schätzen (Median der Abschnittslängen).
+  // Estimate the typical line thickness (median of segment lengths).
   final hist = Int32List(64);
   void forEachRun(void Function(int o, int start, int end) visit) {
     for (var o = 0; o < outer; o++) {
@@ -509,8 +509,8 @@ void _clearThinRuns(
       break;
     }
   }
-  // Linien sind dünn; ist der Median so dick wie ein Schriftstrich, wurde
-  // vermutlich Schrift erfasst – dann lieber nichts entfernen.
+  // Lines are thin; if the median is as thick as a text stroke, text was
+  // probably caught – better remove nothing then.
   if (median > math.max(w, h) / 250) return;
   final maxThickness = (median * 1.6).ceil() + 1;
 
@@ -523,16 +523,16 @@ void _clearThinRuns(
   });
 }
 
-/// A4 bei 300 dpi.
+/// A4 at 300 dpi.
 const int kA4Width = 2480;
 const int kA4Height = 3508;
 
-/// ID-1-Karte (Personalausweis, Führerschein, Bankkarte): 85,6 × 54 mm.
+/// ID-1 card (identity card, driving licence, bank card): 85.6 × 54 mm.
 const double kIdCardWidthMm = 85.6;
 const double kIdCardHeightMm = 54.0;
 
-/// Setzt die Kartenbilder [cards] (Vorder-, ggf. Rückseite) in Originalgröße
-/// untereinander auf eine weiße A4-Seite und speichert sie als JPEG.
+/// Places the card images [cards] (front, possibly back) at original size
+/// one below the other on a white A4 page and saves it as a JPEG.
 Future<void> composeIdCardPage(List<String> cards, String dst) {
   return Isolate.run(() {
     const pxPerMm = kA4Width / 210.0;
@@ -540,16 +540,16 @@ Future<void> composeIdCardPage(List<String> cards, String dst) {
     final cardH = (kIdCardHeightMm * pxPerMm).round();
     final page = img.Image(width: kA4Width, height: kA4Height)..clear(img.ColorRgb8(255, 255, 255));
 
-    // Karten im oberen Seitendrittel mit 15 mm Abstand anordnen.
+    // Arrange the cards in the upper third of the page, 15 mm apart.
     final gap = (15 * pxPerMm).round();
     final top = (35 * pxPerMm).round();
     for (var i = 0; i < cards.length && i < 2; i++) {
       final decoded = img.decodeImage(File(cards[i]).readAsBytesSync());
-      if (decoded == null) throw const FormatException('Bildformat wird nicht unterstützt');
+      if (decoded == null) throw const FormatException('Unsupported image format');
       var card = img.bakeOrientation(decoded);
-      // Hochkant gescannte Karten ins Querformat drehen.
+      // Rotate cards scanned in portrait orientation to landscape.
       if (card.height > card.width) card = img.copyRotate(card, angle: 90);
-      // In das Kartenformat einpassen (Seitenverhältnis bleibt erhalten).
+      // Fit into the card format (aspect ratio is preserved).
       final scale = math.min(cardW / card.width, cardH / card.height);
       final w = (card.width * scale).round();
       final h = (card.height * scale).round();

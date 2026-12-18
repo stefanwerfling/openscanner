@@ -11,24 +11,25 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/image_processing.dart';
 import '../services/ocr_service.dart';
 import '../services/page_detector.dart';
 import '../widgets/common.dart';
 
-/// Eine aufgenommene Seite: Foto und erkannter Zuschnitt.
+/// A captured page: photo and detected crop.
 class LiveScanResult {
   const LiveScanResult(this.path, this.crop);
   final String path;
   final List<double>? crop;
 }
 
-/// Live-Scanner: erkennt die Seite im Kamerabild, löst automatisch aus,
-/// sobald sie ruhig gehalten wird, wartet dann auf die nächste Seite und
-/// überspringt doppelte Seiten.
+/// Live scanner: detects the page in the camera image, captures
+/// automatically as soon as it is held steady, then waits for the next page
+/// and skips duplicate pages.
 ///
-/// Gibt die aufgenommenen Seiten zurück (oder `null` bei Abbruch).
+/// Returns the captured pages (or `null` if cancelled).
 class LiveScanScreen extends StatefulWidget {
   const LiveScanScreen({super.key, this.maxPages = 100});
 
@@ -38,11 +39,11 @@ class LiveScanScreen extends StatefulWidget {
   State<LiveScanScreen> createState() => _LiveScanScreenState();
 }
 
-// Schwellen für die Live-Logik.
+// Thresholds for the live logic.
 const _stableTime = Duration(milliseconds: 700);
-const _maxMovement = 0.02; // relative Eckbewegung zwischen zwei Bildern
-const _liveDuplicate = 0.88; // Signatur-Ähnlichkeit: „schon gescannt“
-const _pageChanged = 0.7; // darunter gilt das Blatt als gewechselt
+const _maxMovement = 0.02; // relative corner movement between two frames
+const _liveDuplicate = 0.88; // signature similarity: "already scanned"
+const _pageChanged = 0.7; // below this the sheet counts as changed
 const _lostFramesToRearm = 4;
 
 class _Capture {
@@ -64,7 +65,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
   bool _auto = true;
   bool _torch = false;
 
-  // Live-Erkennung
+  // Live detection
   bool _frameBusy = false;
   List<double>? _quad;
   List<double>? _lastQuad;
@@ -75,7 +76,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
   Float32List? _sig;
   double? _aspect;
 
-  // Aufnahme
+  // Capture
   bool _armed = true;
   bool _capturing = false;
   bool _flash = false;
@@ -122,7 +123,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     try {
       _tmp ??= await getTemporaryDirectory();
       final cams = await availableCameras();
-      if (cams.isEmpty) throw const FormatException('Keine Kamera gefunden');
+      if (cams.isEmpty) {
+        if (mounted) setState(() => _error = context.l10n.noCameraFound);
+        return;
+      }
       final back = cams.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cams.first,
@@ -149,16 +153,16 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       if (mounted) {
         setState(
           () => _error = e.code == 'CameraAccessDenied'
-              ? 'Kein Zugriff auf die Kamera. Bitte in den Systemeinstellungen erlauben.'
-              : 'Kamera-Fehler: ${e.description ?? e.code}',
+              ? context.l10n.cameraAccessDenied
+              : context.l10n.cameraError(e.description ?? e.code),
         );
       }
     } catch (e) {
-      if (mounted) setState(() => _error = 'Kamera-Fehler: $e');
+      if (mounted) setState(() => _error = context.l10n.cameraError('$e'));
     }
   }
 
-  // --- Live-Bilder ----------------------------------------------------------
+  // --- Live frames ----------------------------------------------------------
 
   Future<void> _onFrame(CameraImage image) async {
     final c = _controller;
@@ -185,7 +189,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       final result = await _analyzeLive(gray);
       if (mounted) _handleLive(result.$1, result.$2, gray.width / gray.height);
     } catch (e) {
-      debugPrint('Live-Erkennung: $e');
+      debugPrint('Live detection: $e');
     } finally {
       _frameBusy = false;
     }
@@ -208,7 +212,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       return;
     }
     _lostFrames = 0;
-    // Anderes Blatt, ohne dass das alte das Bild verlassen hat?
+    // A different sheet without the old one having left the view?
     if (!_armed && sig != null && _lastCaptureSig != null) {
       if (signatureSimilarity(sig, _lastCaptureSig!) < _pageChanged) _armed = true;
     }
@@ -255,13 +259,13 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     return m;
   }
 
-  // --- Aufnahme ---------------------------------------------------------------
+  // --- Capture ----------------------------------------------------------------
 
   Future<void> _capture({List<double>? quad, Float32List? sig, double? aspect}) async {
     final c = _controller;
     if (c == null || _capturing) return;
     if (_captures.length >= widget.maxPages) {
-      showSnack(context, 'Maximal ${widget.maxPages} Seiten.');
+      showSnack(context, context.l10n.maxPagesLimit(widget.maxPages));
       return;
     }
     _capturing = true;
@@ -275,7 +279,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       try {
         file = await c.takePicture();
       } on CameraException {
-        // Manche Geräte erlauben kein Foto während des Bildstroms.
+        // Some devices do not allow taking a photo while streaming.
         await c.stopImageStream();
         file = await c.takePicture();
         await c.startImageStream(_onFrame);
@@ -290,13 +294,13 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       });
       _pipeline = _pipeline.then((_) => _process(cap));
     } catch (e) {
-      if (mounted) showSnack(context, 'Aufnahme fehlgeschlagen: $e');
+      if (mounted) showSnack(context, context.l10n.captureFailed('$e'));
     } finally {
       _capturing = false;
     }
   }
 
-  /// Wertet ein Foto aus: Zuschnitt, Vorschaubild, Text und Duplikatprüfung.
+  /// Processes a photo: crop, preview image, text and duplicate check.
   Future<void> _process(_Capture cap) async {
     try {
       final analysis = await _analyzeStillIsolate(cap.path, cap.liveQuad, cap.liveAspect);
@@ -318,13 +322,13 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
         try {
           words = wordSet((await r.processImage(InputImage.fromFilePath(preview))).text);
         } catch (e) {
-          debugPrint('Live-OCR: $e');
+          debugPrint('Live OCR: $e');
         }
       }
       final sig = analysis.signature ?? cap.liveSig;
       if (sig != null) cap.fingerprint = PageFingerprint(sig, words);
     } catch (e) {
-      debugPrint('Auswertung fehlgeschlagen: $e');
+      debugPrint('Processing failed: $e');
     }
     if (!mounted) return;
     cap.processing = false;
@@ -348,14 +352,15 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     final index = _captures.indexOf(cap);
     setState(() => _captures.remove(cap));
     HapticFeedback.heavyImpact();
+    final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     final result = await messenger
         .showSnackBar(
           SnackBar(
-            content: Text('Doppelt – gleicht Seite ${dupIndex + 1}, übersprungen.'),
+            content: Text(l10n.duplicateSkipped(dupIndex + 1)),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 4),
-            action: SnackBarAction(label: 'Behalten', onPressed: () {}),
+            action: SnackBarAction(label: l10n.keep, onPressed: () {}),
           ),
         )
         .closed;
@@ -376,14 +381,14 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
   Future<void> _removeAt(int i) async {
     final ok = await confirm(
       context,
-      title: 'Seite ${i + 1} entfernen?',
-      message: 'Die Aufnahme wird verworfen.',
-      confirmLabel: 'Entfernen',
+      title: context.l10n.removePageTitle(i + 1),
+      message: context.l10n.captureDiscardedMessage,
+      confirmLabel: context.l10n.remove,
     );
     if (!ok || !mounted) return;
     final cap = _captures[i];
     setState(() => _captures.removeAt(i));
-    // Gleiche Seite darf danach wieder aufgenommen werden.
+    // The same page may be captured again afterwards.
     if (identical(cap.liveSig, _lastCaptureSig)) _armed = true;
     _deleteCaptureFiles(cap);
   }
@@ -393,7 +398,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       Navigator.pop(context);
       return;
     }
-    await runBusy(context, 'Seiten werden ausgewertet …', () => _pipeline);
+    await runBusy(context, context.l10n.evaluatingPages, () => _pipeline);
     if (!mounted) return;
     for (final c in _captures) {
       if (c.preview != null) File(c.preview!).delete().ignore();
@@ -405,9 +410,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     if (_captures.isEmpty) return true;
     final ok = await confirm(
       context,
-      title: 'Scan abbrechen?',
-      message: '${_captures.length} aufgenommene Seite(n) werden verworfen.',
-      confirmLabel: 'Verwerfen',
+      title: context.l10n.cancelScanTitle,
+      message: context.l10n.capturedPagesDiscarded(_captures.length),
+      confirmLabel: context.l10n.discard,
     );
     if (ok) {
       await _pipeline;
@@ -423,20 +428,21 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       await c.setFlashMode(_torch ? FlashMode.off : FlashMode.torch);
       setState(() => _torch = !_torch);
     } catch (e) {
-      if (mounted) showSnack(context, 'Licht nicht verfügbar.');
+      if (mounted) showSnack(context, context.l10n.torchUnavailable);
     }
   }
 
-  // --- Oberfläche ---------------------------------------------------------------
+  // --- UI ---------------------------------------------------------------------
 
   String get _hint {
-    if (_captures.length >= widget.maxPages) return 'Maximale Seitenzahl erreicht';
+    final l10n = context.l10n;
+    if (_captures.length >= widget.maxPages) return l10n.maxPagesReached;
     if (_quad == null) {
-      return _captures.isEmpty ? 'Seite ins Bild halten' : 'Nächste Seite ins Bild halten';
+      return _captures.isEmpty ? l10n.holdPageInView : l10n.holdNextPageInView;
     }
-    if (!_armed) return 'Aufgenommen ✓  Nächste Seite';
-    if (_liveDupOf != null) return 'Seite ${_liveDupOf! + 1} ist schon gescannt';
-    return _auto ? 'Ruhig halten …' : 'Auslöser drücken';
+    if (!_armed) return l10n.capturedNextPage;
+    if (_liveDupOf != null) return l10n.pageAlreadyScanned(_liveDupOf! + 1);
+    return _auto ? l10n.holdSteady : l10n.pressShutter;
   }
 
   @override
@@ -466,7 +472,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     return Row(
       children: [
         IconButton(
-          tooltip: 'Abbrechen',
+          tooltip: context.l10n.cancel,
           color: Colors.white,
           icon: const Icon(Icons.close),
           onPressed: () async {
@@ -485,7 +491,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
           ),
         ),
         IconButton(
-          tooltip: _torch ? 'Licht aus' : 'Licht an',
+          tooltip: _torch ? context.l10n.torchOff : context.l10n.torchOn,
           color: Colors.white,
           icon: Icon(_torch ? Icons.flash_on : Icons.flash_off),
           onPressed: _controller == null ? null : _toggleTorch,
@@ -549,12 +555,11 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
           SizedBox(
             height: 84,
             child: _captures.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
-                      'Blatt auf dunklen Untergrund legen oder davor halten.\n'
-                      'Die Aufnahme erfolgt automatisch.',
+                      context.l10n.liveScanHint,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                   )
                 : ListView.separated(
@@ -579,7 +584,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: FilterChip(
-                    label: const Text('Auto'),
+                    label: Text(context.l10n.autoCapture),
                     selected: _auto,
                     onSelected: (v) => setState(() => _auto = v),
                   ),
@@ -611,7 +616,11 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
                       foregroundColor: scheme.onPrimaryContainer,
                     ),
                     onPressed: _finish,
-                    child: Text(_captures.isEmpty ? 'Fertig' : 'Fertig (${_captures.length})'),
+                    child: Text(
+                      _captures.isEmpty
+                          ? context.l10n.done
+                          : context.l10n.doneWithCount(_captures.length),
+                    ),
                   ),
                 ),
               ),
@@ -703,7 +712,7 @@ class _QuadPainter extends CustomPainter {
       old.quad != quad || old.color != color || old.progress != progress;
 }
 
-// Isolate-Aufrufe als Top-Level-Funktionen, damit kein State mitkopiert wird.
+// Isolate calls as top-level functions so that no state gets copied along.
 
 Future<(List<double>?, Float32List?)> _analyzeLive(GrayImage gray) => Isolate.run(() {
   final quad = detectPage(gray);

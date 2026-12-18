@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/ocr.dart';
 import 'image_processing.dart';
 
-/// Eine Seite für die Texterkennung: unbearbeitetes Original plus Drehung.
+/// A page for text recognition: unedited original plus rotation and crop.
 class OcrInput {
   const OcrInput(this.path, this.rotation, [this.crop]);
   final String path;
@@ -16,16 +16,16 @@ class OcrInput {
   final List<double>? crop;
 }
 
-/// Texterkennung (OCR) direkt auf dem Gerät, ohne Cloud.
+/// On-device text recognition (OCR), no cloud.
 ///
-/// Jede Seite wird in mehreren aufbereiteten Varianten erkannt (Original,
-/// Beleuchtung ausgeglichen, Linien entfernt). Übernommen wird die Variante
-/// mit der höchsten Bewertung aus Zeichenanzahl × Konfidenz.
+/// Each page is recognized in several preprocessed variants (original,
+/// lighting normalized, lines removed). The variant with the highest score
+/// of character count × confidence wins.
 class OcrService {
   static bool get isSupported => Platform.isAndroid || Platform.isIOS;
 
-  /// Erkennt den Text jeder Seite. [onProgress] meldet erledigte und
-  /// gesamte Erkennungsdurchläufe.
+  /// Recognizes the text of each page. [onProgress] reports finished and
+  /// total recognition passes.
   static Future<List<PageOcr>> recognize(
     List<OcrInput> pages, {
     void Function(int done, int total)? onProgress,
@@ -51,13 +51,13 @@ class OcrService {
             );
             final result = await recognizer.processImage(InputImage.fromFilePath(file.path));
             final s = score(result);
-            debugPrint('OCR Seite ${i + 1} ${variant.name}: Score ${s.toStringAsFixed(1)}');
+            debugPrint('OCR page ${i + 1} ${variant.name}: score ${s.toStringAsFixed(1)}');
             if (s > bestScore) {
               bestScore = s;
               best = toPageOcr(result, w, h);
             }
           } catch (e) {
-            debugPrint('OCR-Variante ${variant.name} fehlgeschlagen: $e');
+            debugPrint('OCR variant ${variant.name} failed: $e');
           } finally {
             if (await file.exists()) await file.delete();
           }
@@ -71,10 +71,11 @@ class OcrService {
     }
   }
 
-  /// Fügt die Texte mehrerer Seiten zu einem Text zusammen.
-  static String joinPages(List<String> texts) {
+  /// Joins the texts of several pages into one text; [pageHeader] returns
+  /// the separator line for a page number.
+  static String joinPages(List<String> texts, String Function(int page) pageHeader) {
     if (texts.length == 1) return texts.single;
-    return [for (var i = 0; i < texts.length; i++) '--- Seite ${i + 1} ---\n${texts[i]}']
+    return [for (var i = 0; i < texts.length; i++) '${pageHeader(i + 1)}\n${texts[i]}']
         .join('\n\n')
         .trim();
   }
@@ -94,8 +95,8 @@ class OcrService {
     ],
   );
 
-  /// Bewertung: Anzahl erkannter Buchstaben/Ziffern, gewichtet mit der
-  /// Konfidenz jeder Zeile (iOS liefert keine Konfidenz → 0,5).
+  /// Score: number of recognized letters/digits, weighted by the confidence
+  /// of each line (iOS provides no confidence → 0.5).
   static double score(RecognizedText result) {
     var total = 0.0;
     for (final block in result.blocks) {
@@ -108,8 +109,8 @@ class OcrService {
     return total;
   }
 
-  /// Blöcke von oben nach unten (bei gleicher Höhe links nach rechts),
-  /// durch Leerzeilen getrennt.
+  /// Blocks from top to bottom (left to right at the same height),
+  /// separated by blank lines.
   static String formatText(RecognizedText result) {
     final blocks = [...result.blocks]
       ..sort((a, b) {

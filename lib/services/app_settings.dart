@@ -4,15 +4,15 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Allgemeine App-Einstellungen (als JSON im Support-Verzeichnis).
+/// General app settings (stored as JSON in the support directory).
 class AppSettings {
   AppSettings({this.liveScanner = true});
 
   factory AppSettings.fromJson(Map<String, dynamic> json) =>
       AppSettings(liveScanner: json['liveScanner'] as bool? ?? true);
 
-  /// Eigener Live-Scanner (automatische Aufnahme, Duplikaterkennung) statt
-  /// des Google-/Apple-Scanners.
+  /// Use the built-in live scanner (automatic capture, duplicate detection)
+  /// instead of the Google/Apple scanner.
   bool liveScanner;
 
   Map<String, dynamic> toJson() => {'liveScanner': liveScanner};

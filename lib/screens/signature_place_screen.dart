@@ -3,12 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/document_store.dart';
 import '../widgets/common.dart';
 
-/// Unterschrift auf der Seite platzieren: verschieben per Finger, Größe per
-/// Regler.
+/// Place a signature on the page: move it with a finger, size it with a
+/// slider.
 class SignaturePlaceScreen extends StatefulWidget {
   const SignaturePlaceScreen({
     super.key,
@@ -29,7 +30,7 @@ class _SignaturePlaceScreenState extends State<SignaturePlaceScreen> {
   double? _pageAspect;
   double? _sigAspect;
 
-  // Relativ zur Seite: linke obere Ecke und Breite.
+  // Relative to the page: top left corner and width.
   Offset _pos = const Offset(0.55, 0.75);
   double _width = 0.35;
 
@@ -60,7 +61,7 @@ class _SignaturePlaceScreenState extends State<SignaturePlaceScreen> {
     });
   }
 
-  /// Höhe der Unterschrift relativ zur Seitenhöhe.
+  /// Height of the signature relative to the page height.
   double get _relHeight => _width / _sigAspect! * _pageAspect!;
 
   void _clamp() {
@@ -75,7 +76,7 @@ class _SignaturePlaceScreenState extends State<SignaturePlaceScreen> {
   Future<void> _save() async {
     await runBusy(
       context,
-      'Unterschrift wird eingefügt …',
+      context.l10n.insertingSignature,
       () => DocumentStore.instance.addStamp(
         widget.document,
         widget.page,
@@ -91,14 +92,15 @@ class _SignaturePlaceScreenState extends State<SignaturePlaceScreen> {
   @override
   Widget build(BuildContext context) {
     final ready = _pageAspect != null && _sigAspect != null;
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Unterschrift platzieren'),
+        title: Text(l10n.placeSignature),
         actions: [
           TextButton.icon(
             onPressed: ready ? _save : null,
             icon: const Icon(Icons.check),
-            label: const Text('Einfügen'),
+            label: Text(l10n.insert),
           ),
         ],
       ),
@@ -129,7 +131,7 @@ class _SignaturePlaceScreenState extends State<SignaturePlaceScreen> {
                             value: _width,
                             min: 0.1,
                             max: 0.8,
-                            label: 'Größe',
+                            label: l10n.size,
                             onChanged: (v) => setState(() {
                               _width = v;
                               _clamp();

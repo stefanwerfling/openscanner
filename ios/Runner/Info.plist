@@ -3,9 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Die Kamera wird zum Scannen von Dokumenten benötigt.</string>
+	<string>The camera is used to scan documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Zum Importieren von Bildern aus der Fotomediathek.</string>
+	<string>Used to import images from your photo library.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>de</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

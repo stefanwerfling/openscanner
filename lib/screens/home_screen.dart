@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/document_store.dart';
 import '../services/scan_service.dart';
@@ -11,7 +12,7 @@ import 'settings_screen.dart';
 
 enum _Sort { newest, oldest, name }
 
-/// Dokumentenliste der Hauptebene oder eines Ordners ([folderId]).
+/// Document list of the top level or of a folder ([folderId]).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.folderId});
 
@@ -35,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _query => _searchController.text.trim().toLowerCase();
 
-  /// Ordner werden nur auf der Hauptebene angezeigt.
+  /// Folders are only shown on the top level.
   List<ScanFolder> _visibleFolders() {
     if (widget.folderId != null) return const [];
     final query = _query;
@@ -45,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
-  /// Ohne Suche: Dokumente dieser Ebene. Mit Suche: alle Dokumente.
+  /// Without a search: documents of this level. With a search: all documents.
   List<ScanDocument> _visibleDocuments() {
     final query = _query;
     final source = query.isEmpty ? _store.documentsIn(widget.folderId) : _store.documents;
@@ -86,21 +87,28 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _rename(ScanDocument doc) async {
-    final name = await promptText(context, title: 'Umbenennen', initial: doc.name);
+    final name = await promptText(context, title: context.l10n.rename, initial: doc.name);
     if (name != null) await _store.rename(doc, name);
   }
 
   Future<void> _delete(ScanDocument doc) async {
     final ok = await confirm(
       context,
-      title: 'Dokument löschen?',
-      message: '„${doc.name}“ wird mit allen Seiten endgültig gelöscht.',
+      title: context.l10n.deleteDocumentTitle,
+      message: context.l10n.deleteDocumentMessage(doc.name),
     );
     if (ok) await _store.deleteDocument(doc);
   }
 
+  Future<String?> _promptFolderName() async {
+    final l10n = context.l10n;
+    final name = await promptText(context, title: l10n.newFolder, confirmLabel: l10n.create);
+    if (name == null) return null;
+    return name.trim().isEmpty ? l10n.newFolder : name;
+  }
+
   Future<void> _newFolder() async {
-    final name = await promptText(context, title: 'Neuer Ordner', confirmLabel: 'Anlegen');
+    final name = await _promptFolderName();
     if (name != null) await _store.createFolder(name);
   }
 
@@ -108,17 +116,15 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => HomeScreen(folderId: folder.id)));
 
   Future<void> _renameFolder(ScanFolder folder) async {
-    final name = await promptText(context, title: 'Ordner umbenennen', initial: folder.name);
+    final name = await promptText(context, title: context.l10n.renameFolder, initial: folder.name);
     if (name != null) await _store.renameFolder(folder, name);
   }
 
   Future<void> _deleteFolder(ScanFolder folder) async {
     final ok = await confirm(
       context,
-      title: 'Ordner löschen?',
-      message:
-          'Der Ordner „${folder.name}“ wird gelöscht. Die enthaltenen Dokumente '
-          'bleiben erhalten und wandern auf die Hauptebene.',
+      title: context.l10n.deleteFolderTitle,
+      message: context.l10n.deleteFolderMessage(folder.name),
     );
     if (!ok) return;
     final inside = widget.folderId == folder.id;
@@ -136,10 +142,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Verschieben nach')),
+            ListTile(title: Text(ctx.l10n.moveTo)),
             ListTile(
               leading: const Icon(Icons.home_outlined),
-              title: const Text('Hauptebene'),
+              title: Text(ctx.l10n.topLevel),
               selected: doc.folderId == null,
               onTap: () => Navigator.pop(ctx, root),
             ),
@@ -152,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ListTile(
               leading: const Icon(Icons.create_new_folder_outlined),
-              title: const Text('Neuer Ordner …'),
+              title: Text(ctx.l10n.newFolderEllipsis),
               onTap: () => Navigator.pop(ctx, create),
             ),
           ],
@@ -163,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (choice == root) {
       await _store.moveDocument(doc, null);
     } else if (choice == create) {
-      final name = await promptText(context, title: 'Neuer Ordner', confirmLabel: 'Anlegen');
+      final name = await _promptFolderName();
       if (name == null) return;
       final folder = await _store.createFolder(name);
       await _store.moveDocument(doc, folder.id);
@@ -178,27 +184,20 @@ class _HomeScreenState extends State<HomeScreen> {
       applicationName: 'OpenScanner',
       applicationVersion: '1.0.0',
       applicationIcon: const Icon(Icons.document_scanner_outlined, size: 40),
-      children: const [
-        Text(
-          'Dokumente scannen, verbessern, als PDF teilen und Text erkennen.\n\n'
-          'Ohne Werbung, ohne Konto, ohne Cloud. Alle Daten bleiben auf deinem Gerät.',
-        ),
-      ],
+      children: [Text(context.l10n.aboutText)],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
         title: _searching
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Name oder erkannter Text',
-                  border: InputBorder.none,
-                ),
+                decoration: InputDecoration(hintText: l10n.searchHint, border: InputBorder.none),
                 onChanged: (_) => setState(() {}),
               )
             : ListenableBuilder(
@@ -207,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
         actions: [
           IconButton(
-            tooltip: _searching ? 'Suche schließen' : 'Suchen',
+            tooltip: _searching ? l10n.closeSearch : l10n.search,
             icon: Icon(_searching ? Icons.close : Icons.search),
             onPressed: () => setState(() {
               _searching = !_searching;
@@ -215,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
             }),
           ),
           PopupMenuButton<Object>(
-            tooltip: 'Sortieren und mehr',
+            tooltip: l10n.sortAndMore,
             onSelected: (v) {
               if (v is _Sort) {
                 setState(() => _sort = v);
@@ -238,27 +237,27 @@ class _HomeScreenState extends State<HomeScreen> {
               CheckedPopupMenuItem(
                 value: _Sort.newest,
                 checked: _sort == _Sort.newest,
-                child: const Text('Neueste zuerst'),
+                child: Text(l10n.sortNewest),
               ),
               CheckedPopupMenuItem(
                 value: _Sort.oldest,
                 checked: _sort == _Sort.oldest,
-                child: const Text('Älteste zuerst'),
+                child: Text(l10n.sortOldest),
               ),
               CheckedPopupMenuItem(
                 value: _Sort.name,
                 checked: _sort == _Sort.name,
-                child: const Text('Nach Name'),
+                child: Text(l10n.sortByName),
               ),
               const PopupMenuDivider(),
               if (widget.folderId == null)
-                const PopupMenuItem(value: 'newFolder', child: Text('Neuer Ordner'))
+                PopupMenuItem(value: 'newFolder', child: Text(l10n.newFolder))
               else ...[
-                const PopupMenuItem(value: 'renameFolder', child: Text('Ordner umbenennen')),
-                const PopupMenuItem(value: 'deleteFolder', child: Text('Ordner löschen')),
+                PopupMenuItem(value: 'renameFolder', child: Text(l10n.renameFolder)),
+                PopupMenuItem(value: 'deleteFolder', child: Text(l10n.deleteFolder)),
               ],
-              const PopupMenuItem(value: 'settings', child: Text('Einstellungen')),
-              const PopupMenuItem(value: 'about', child: Text('Über OpenScanner')),
+              PopupMenuItem(value: 'settings', child: Text(l10n.settings)),
+              PopupMenuItem(value: 'about', child: Text(l10n.aboutApp)),
             ],
           ),
         ],
@@ -269,12 +268,12 @@ class _HomeScreenState extends State<HomeScreen> {
           final folders = _visibleFolders();
           final docs = _visibleDocuments();
           if (_query.isNotEmpty && folders.isEmpty && docs.isEmpty) {
-            return const Center(child: Text('Keine passenden Dokumente gefunden.'));
+            return Center(child: Text(l10n.noMatchingDocuments));
           }
           if (folders.isEmpty && docs.isEmpty) {
             return widget.folderId == null
                 ? const _EmptyState()
-                : const Center(child: Text('Dieser Ordner ist leer.'));
+                : Center(child: Text(l10n.folderEmpty));
           }
           return GridView.builder(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
@@ -318,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (ScanService.cameraSupported) ...[
             FloatingActionButton.small(
               heroTag: 'idcard',
-              tooltip: 'Ausweis scannen',
+              tooltip: l10n.scanIdCard,
               onPressed: _createIdCard,
               child: const Icon(Icons.badge_outlined),
             ),
@@ -326,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
           FloatingActionButton.small(
             heroTag: 'import',
-            tooltip: 'Bilder importieren',
+            tooltip: l10n.importImages,
             onPressed: () => _create(ScanSource.gallery),
             child: const Icon(Icons.photo_library_outlined),
           ),
@@ -336,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
               heroTag: 'scan',
               onPressed: () => _create(ScanSource.camera),
               icon: const Icon(Icons.document_scanner_outlined),
-              label: const Text('Scannen'),
+              label: Text(l10n.scan),
             ),
         ],
       ),
@@ -350,6 +349,7 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -358,12 +358,10 @@ class _EmptyState extends StatelessWidget {
           children: [
             Icon(Icons.document_scanner_outlined, size: 72, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
-            Text('Noch keine Dokumente', style: theme.textTheme.titleLarge),
+            Text(l10n.noDocumentsYet, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              ScanService.cameraSupported
-                  ? 'Tippe auf „Scannen“, um dein erstes Dokument zu erfassen.'
-                  : 'Importiere Bilder, um ein Dokument anzulegen.',
+              ScanService.cameraSupported ? l10n.emptyHintCamera : l10n.emptyHintImport,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
@@ -444,18 +442,21 @@ class _DocumentCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall,
                         ),
-                        Text(formatDate(document.updatedAt), style: theme.textTheme.bodySmall),
+                        Text(
+                          formatDate(context, document.updatedAt),
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
                   PopupMenuButton<VoidCallback>(
-                    tooltip: 'Aktionen',
+                    tooltip: context.l10n.actions,
                     onSelected: (action) => action(),
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: onRename, child: const Text('Umbenennen')),
-                      PopupMenuItem(value: onMove, child: const Text('Verschieben')),
-                      PopupMenuItem(value: onShare, child: const Text('Teilen')),
-                      PopupMenuItem(value: onDelete, child: const Text('Löschen')),
+                      PopupMenuItem(value: onRename, child: Text(context.l10n.rename)),
+                      PopupMenuItem(value: onMove, child: Text(context.l10n.move)),
+                      PopupMenuItem(value: onShare, child: Text(context.l10n.share)),
+                      PopupMenuItem(value: onDelete, child: Text(context.l10n.delete)),
                     ],
                   ),
                 ],
@@ -519,19 +520,16 @@ class _FolderCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall,
                         ),
-                        Text(
-                          count == 1 ? '1 Dokument' : '$count Dokumente',
-                          style: theme.textTheme.bodySmall,
-                        ),
+                        Text(context.l10n.documentCount(count), style: theme.textTheme.bodySmall),
                       ],
                     ),
                   ),
                   PopupMenuButton<VoidCallback>(
-                    tooltip: 'Aktionen',
+                    tooltip: context.l10n.actions,
                     onSelected: (action) => action(),
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: onRename, child: const Text('Umbenennen')),
-                      PopupMenuItem(value: onDelete, child: const Text('Löschen')),
+                      PopupMenuItem(value: onRename, child: Text(context.l10n.rename)),
+                      PopupMenuItem(value: onDelete, child: Text(context.l10n.delete)),
                     ],
                   ),
                 ],

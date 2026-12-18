@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/document_store.dart';
 import '../services/ocr_service.dart';
@@ -13,7 +14,7 @@ import 'page_editor_screen.dart';
 import 'signature_pad_screen.dart';
 import 'signature_place_screen.dart';
 
-/// Vollbildansicht der Seiten mit Wischen und Zoomen.
+/// Full-screen view of the pages with swiping and zooming.
 class PageViewerScreen extends StatefulWidget {
   const PageViewerScreen({super.key, required this.document, required this.initialIndex});
 
@@ -68,7 +69,7 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Unterschrift einfügen')),
+            ListTile(title: Text(ctx.l10n.insertSignature)),
             for (final sig in signatures)
               ListTile(
                 title: Container(
@@ -82,7 +83,7 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
                   child: Image.file(sig, fit: BoxFit.contain),
                 ),
                 trailing: IconButton(
-                  tooltip: 'Unterschrift löschen',
+                  tooltip: ctx.l10n.deleteSignature,
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
                     await store.deleteSignature(sig);
@@ -93,13 +94,13 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
               ),
             ListTile(
               leading: const Icon(Icons.draw_outlined),
-              title: const Text('Neue Unterschrift'),
+              title: Text(ctx.l10n.newSignature),
               onTap: () => Navigator.pop(ctx, create),
             ),
             if (page.stamps.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.layers_clear_outlined),
-                title: const Text('Unterschriften von dieser Seite entfernen'),
+                title: Text(ctx.l10n.removeSignaturesFromPage),
                 onTap: () => Navigator.pop(ctx, clear),
               ),
           ],
@@ -108,7 +109,7 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
     );
     if (choice == null || !mounted) return;
     if (choice == clear) {
-      await runBusy(context, 'Wird entfernt …', () => store.clearStamps(_doc, page));
+      await runBusy(context, context.l10n.removing, () => store.clearStamps(_doc, page));
       return;
     }
     File? signature = choice is File ? choice : null;
@@ -137,8 +138,8 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
   Future<void> _delete() async {
     final ok = await confirm(
       context,
-      title: 'Seite löschen?',
-      message: 'Die Seite wird endgültig entfernt.',
+      title: context.l10n.deletePageTitle,
+      message: context.l10n.deletePageMessage,
     );
     if (!ok) return;
     await _store.deletePage(_doc, _current);
@@ -157,12 +158,13 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
       builder: (context, _) {
         final pages = _doc.pages;
         if (pages.isEmpty) return const Scaffold();
+        final l10n = context.l10n;
         return Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(
             backgroundColor: Colors.black,
             foregroundColor: Colors.white,
-            title: Text('Seite ${_index + 1} von ${pages.length}'),
+            title: Text(l10n.pageOf(_index + 1, pages.length)),
           ),
           body: PageView.builder(
             controller: _controller,
@@ -186,30 +188,26 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  IconButton(tooltip: 'Bearbeiten', icon: const Icon(Icons.tune), onPressed: _edit),
+                  IconButton(tooltip: l10n.edit, icon: const Icon(Icons.tune), onPressed: _edit),
+                  IconButton(tooltip: l10n.crop, icon: const Icon(Icons.crop), onPressed: _crop),
                   IconButton(
-                    tooltip: 'Zuschneiden',
-                    icon: const Icon(Icons.crop),
-                    onPressed: _crop,
-                  ),
-                  IconButton(
-                    tooltip: 'Unterschreiben',
+                    tooltip: l10n.sign,
                     icon: const Icon(Icons.draw_outlined),
                     onPressed: _sign,
                   ),
                   if (OcrService.isSupported)
                     IconButton(
-                      tooltip: 'Text erkennen',
+                      tooltip: l10n.recognizeTextAction,
                       icon: const Icon(Icons.text_snippet_outlined),
                       onPressed: _ocr,
                     ),
                   IconButton(
-                    tooltip: 'Seite teilen',
+                    tooltip: l10n.sharePage,
                     icon: const Icon(Icons.share_outlined),
                     onPressed: () => showExportSheet(context, _doc, pages: [_current]),
                   ),
                   IconButton(
-                    tooltip: 'Löschen',
+                    tooltip: l10n.delete,
                     icon: const Icon(Icons.delete_outline),
                     onPressed: _delete,
                   ),

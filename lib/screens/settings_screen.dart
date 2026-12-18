@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../services/ai_ocr_service.dart';
 import '../services/app_settings.dart';
 import '../widgets/common.dart';
 
-/// Einstellungen, derzeit für die optionale KI-Texterkennung.
+/// Settings: scanner choice and the optional AI text recognition.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -68,21 +69,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await AiOcrService.setApiKey(key);
     _keyController.clear();
     setState(() => _hasKey = true);
-    if (mounted) showSnack(context, 'API-Schlüssel sicher gespeichert.');
+    if (mounted) showSnack(context, context.l10n.apiKeySaved);
   }
 
   Future<void> _deleteKey() async {
     final ok = await confirm(
       context,
-      title: 'API-Schlüssel löschen?',
-      message: 'Die KI-Texterkennung ist danach nicht mehr nutzbar, bis du einen neuen Schlüssel einträgst.',
+      title: context.l10n.deleteApiKeyTitle,
+      message: context.l10n.deleteApiKeyMessage,
     );
     if (!ok) return;
     await AiOcrService.deleteApiKey();
     setState(() => _hasKey = false);
   }
 
-  /// Fragt die Modellliste ab; prüft damit zugleich Adresse und Schlüssel.
+  /// Fetches the model list; this also verifies the address and the key.
   Future<List<String>?> _fetchModels() async {
     await _saveSettings();
     setState(() => _busy = true);
@@ -92,7 +93,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         key: await AiOcrService.apiKey(),
       );
     } catch (e) {
-      if (mounted) showSnack(context, 'Fehler: $e');
+      if (mounted) {
+        showSnack(context, context.l10n.errorWithDetails(describeError(context.l10n, e)));
+      }
       return null;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -106,8 +109,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showSnack(
       context,
       models.contains(model)
-          ? 'Verbindung ok – Modell „$model“ ist verfügbar.'
-          : 'Verbindung ok, aber Modell „$model“ fehlt in der Liste (${models.length} Modelle).',
+          ? context.l10n.connectionOkModelAvailable(model)
+          : context.l10n.connectionOkModelMissing(model, models.length),
     );
   }
 
@@ -130,21 +133,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final s = _settings;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
+      appBar: AppBar(title: Text(l10n.settings)),
       body: s == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text('Scanner', style: theme.textTheme.titleMedium),
+                Text(l10n.scannerSection, style: theme.textTheme.titleMedium),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Live-Scanner'),
-                  subtitle: const Text(
-                    'Erkennt die Seite live, nimmt automatisch auf und überspringt doppelte Seiten. '
-                    'Aus: Scanner von Google bzw. Apple.',
-                  ),
+                  title: Text(l10n.liveScanner),
+                  subtitle: Text(l10n.liveScannerSubtitle),
                   value: _app!.liveScanner,
                   onChanged: (v) async {
                     _app!.liveScanner = v;
@@ -153,24 +154,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const Divider(height: 32),
-                Text('KI-Texterkennung (OpenAI)', style: theme.textTheme.titleMedium),
+                Text(l10n.aiOcrSection, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
-                Text(
-                  'Optional für Handschrift und schwierige Vorlagen. Seiten werden nur gesendet, '
-                  'wenn du im Text-Bildschirm ausdrücklich auf „KI-Erkennung“ tippst. '
-                  'Die normale Texterkennung bleibt komplett offline.\n\n'
-                  'Die Nutzung der OpenAI-API ist kostenpflichtig und wird über deinen '
-                  'eigenen Schlüssel abgerechnet.',
-                  style: theme.textTheme.bodySmall,
-                ),
+                Text(l10n.aiOcrInfo, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 16),
                 if (_hasKey)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.key),
-                    title: const Text('API-Schlüssel gespeichert'),
-                    subtitle: const Text('Sicher im Schlüsselspeicher des Geräts'),
-                    trailing: TextButton(onPressed: _deleteKey, child: const Text('Löschen')),
+                    title: Text(l10n.apiKeyStored),
+                    subtitle: Text(l10n.apiKeyStoredSubtitle),
+                    trailing: TextButton(onPressed: _deleteKey, child: Text(l10n.delete)),
                   )
                 else
                   TextField(
@@ -179,11 +173,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: InputDecoration(
-                      labelText: 'API-Schlüssel',
+                      labelText: l10n.apiKey,
                       hintText: 'sk-…',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: _obscure ? 'Anzeigen' : 'Verbergen',
+                        tooltip: _obscure ? l10n.show : l10n.hide,
                         icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
                         onPressed: () => setState(() => _obscure = !_obscure),
                       ),
@@ -194,20 +188,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: FilledButton(
-                      onPressed: _saveKey,
-                      child: const Text('Schlüssel speichern'),
-                    ),
+                    child: FilledButton(onPressed: _saveKey, child: Text(l10n.saveKey)),
                   ),
                 ],
                 const SizedBox(height: 16),
                 TextField(
                   controller: _modelController,
                   decoration: InputDecoration(
-                    labelText: 'Modell',
+                    labelText: l10n.model,
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
-                      tooltip: 'Verfügbare Modelle laden',
+                      tooltip: l10n.loadModels,
                       icon: const Icon(Icons.list),
                       onPressed: _busy ? null : _pickModel,
                     ),
@@ -220,11 +211,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   decoration: InputDecoration(
-                    labelText: 'Server-Adresse',
-                    helperText: 'Für OpenAI-kompatible Server (z. B. Ollama, LM Studio) ändern',
+                    labelText: l10n.serverAddress,
+                    helperText: l10n.serverAddressHelper,
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
-                      tooltip: 'Auf OpenAI zurücksetzen',
+                      tooltip: l10n.resetToOpenAi,
                       icon: const Icon(Icons.restart_alt),
                       onPressed: () {
                         _urlController.text = AiSettings.defaultBaseUrl;
@@ -237,7 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Vor dem Senden nachfragen'),
+                  title: Text(l10n.askBeforeSending),
                   value: !s.consentGiven,
                   onChanged: (v) async {
                     s.consentGiven = !v;
@@ -255,7 +246,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.wifi_tethering),
-                  label: const Text('Verbindung testen'),
+                  label: Text(l10n.testConnection),
                 ),
               ],
             ),
@@ -289,9 +280,9 @@ class _ModelPickerState extends State<_ModelPicker> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Modell suchen',
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: context.l10n.searchModel,
                 ),
                 onChanged: (v) => setState(() => _filter = v),
               ),

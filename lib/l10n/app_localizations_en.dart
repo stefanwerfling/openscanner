@@ -752,4 +752,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lookingForSuggestions => 'Reading the text for suggestions …';
+
+  @override
+  String get auto => 'Auto';
+
+  @override
+  String get autoTooltip => 'Automatically pick the best crop, orientation and filter';
+
+  @override
+  String get autoWorking => 'Optimizing page …';
+
+  @override
+  String get autoAllPages => 'Auto-enhance all pages';
+
+  @override
+  String autoAllWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return 'Optimizing $_temp0 …';
+  }
+
+  @override
+  String get autoCropped => 'page cropped';
+
+  @override
+  String get autoRotated => 'rotated';
+
+  @override
+  String autoFilterChosen(String filter) {
+    return 'filter: $filter';
+  }
+
+  @override
+  String autoAllDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages optimized',
+      one: '1 page optimized',
+    );
+    return '$_temp0';
+  }
 }

@@ -752,4 +752,50 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get lookingForSuggestions => 'Lese den Text für Vorschläge …';
+
+  @override
+  String get auto => 'Auto';
+
+  @override
+  String get autoTooltip =>
+      'Bestes Zuschneiden, Ausrichten und den passenden Filter automatisch wählen';
+
+  @override
+  String get autoWorking => 'Optimiere Seite …';
+
+  @override
+  String get autoAllPages => 'Alle Seiten automatisch verbessern';
+
+  @override
+  String autoAllWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Seiten',
+      one: '1 Seite',
+    );
+    return 'Optimiere $_temp0 …';
+  }
+
+  @override
+  String get autoCropped => 'Seite zugeschnitten';
+
+  @override
+  String get autoRotated => 'gedreht';
+
+  @override
+  String autoFilterChosen(String filter) {
+    return 'Filter: $filter';
+  }
+
+  @override
+  String autoAllDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Seiten optimiert',
+      one: '1 Seite optimiert',
+    );
+    return '$_temp0';
+  }
 }

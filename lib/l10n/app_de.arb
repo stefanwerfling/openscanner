@@ -207,5 +207,14 @@
   "nameSuggestion": "Namensvorschlag: {name}",
   "apply": "Übernehmen",
   "suggestions": "Vorschläge",
-  "lookingForSuggestions": "Lese den Text für Vorschläge …"
+  "lookingForSuggestions": "Lese den Text für Vorschläge …",
+  "auto": "Auto",
+  "autoTooltip": "Bestes Zuschneiden, Ausrichten und den passenden Filter automatisch wählen",
+  "autoWorking": "Optimiere Seite …",
+  "autoAllPages": "Alle Seiten automatisch verbessern",
+  "autoAllWorking": "Optimiere {count, plural, =1{1 Seite} other{{count} Seiten}} …",
+  "autoCropped": "Seite zugeschnitten",
+  "autoRotated": "gedreht",
+  "autoFilterChosen": "Filter: {filter}",
+  "autoAllDone": "{count, plural, =1{1 Seite optimiert} other{{count} Seiten optimiert}}"
 }

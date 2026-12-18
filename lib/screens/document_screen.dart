@@ -99,8 +99,17 @@ class DocumentScreen extends StatelessWidget {
                   if (v == 'rename') _rename(context);
                   if (v == 'delete') _delete(context);
                   if (v == 'filter') _applyFilterToAll(context);
+                  if (v == 'auto') _autoAll(context);
                 },
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'auto',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.auto_fix_high),
+                      title: Text(l10n.autoAllPages),
+                    ),
+                  ),
                   PopupMenuItem(value: 'rename', child: Text(l10n.rename)),
                   PopupMenuItem(value: 'filter', child: Text(l10n.filterAllPages)),
                   PopupMenuItem(value: 'delete', child: Text(l10n.deleteDocument)),
@@ -166,6 +175,18 @@ class DocumentScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _autoAll(BuildContext context) async {
+    final l10n = context.l10n;
+    final pages = [...document.pages];
+    final done = await runBusy(context, l10n.autoAllWorking(pages.length), () async {
+      for (final page in pages) {
+        if (document.pages.contains(page)) await _store.autoEnhance(document, page);
+      }
+      return pages.length;
+    });
+    if (done != null && context.mounted) showSnack(context, l10n.autoAllDone(done));
   }
 
   Future<void> _applyFilterToAll(BuildContext context) async {

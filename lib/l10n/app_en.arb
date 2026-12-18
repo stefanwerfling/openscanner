@@ -457,5 +457,35 @@
   },
   "apply": "Apply",
   "suggestions": "Suggestions",
-  "lookingForSuggestions": "Reading the text for suggestions …"
+  "lookingForSuggestions": "Reading the text for suggestions …",
+  "auto": "Auto",
+  "autoTooltip": "Automatically pick the best crop, orientation and filter",
+  "autoWorking": "Optimizing page …",
+  "autoAllPages": "Auto-enhance all pages",
+  "autoAllWorking": "Optimizing {count, plural, =1{1 page} other{{count} pages}} …",
+  "@autoAllWorking": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCropped": "page cropped",
+  "autoRotated": "rotated",
+  "autoFilterChosen": "filter: {filter}",
+  "@autoFilterChosen": {
+    "placeholders": {
+      "filter": {
+        "type": "String"
+      }
+    }
+  },
+  "autoAllDone": "{count, plural, =1{1 page optimized} other{{count} pages optimized}}",
+  "@autoAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

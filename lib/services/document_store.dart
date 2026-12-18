@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../models/document.dart';
 import '../models/ocr.dart';
 import 'ai_ocr_service.dart';
+import 'auto_enhance.dart';
 import 'image_processing.dart';
 import 'name_suggester.dart';
 import 'ocr_service.dart';
@@ -210,6 +211,15 @@ class DocumentStore extends ChangeNotifier {
       clearCrop ? null : (crop ?? page.crop),
     );
     await _commit(doc);
+  }
+
+  /// Applies [planAutoEnhance] to [page]: the detected crop (if a page was
+  /// found), the upright orientation (if it could be determined) and the
+  /// best filter.
+  Future<AutoPlan> autoEnhance(ScanDocument doc, ScanPage page) async {
+    final plan = await planAutoEnhance(originalFile(doc, page).path, currentCrop: page.crop);
+    await updatePage(doc, page, filter: plan.filter, rotation: plan.rotation, crop: plan.crop);
+    return plan;
   }
 
   Future<void> applyFilterToAll(ScanDocument doc, PageFilter filter) async {

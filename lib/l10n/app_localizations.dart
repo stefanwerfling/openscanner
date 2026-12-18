@@ -1340,6 +1340,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading the text for suggestions …'**
   String get lookingForSuggestions;
+
+  /// No description provided for @auto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get auto;
+
+  /// No description provided for @autoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically pick the best crop, orientation and filter'**
+  String get autoTooltip;
+
+  /// No description provided for @autoWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimizing page …'**
+  String get autoWorking;
+
+  /// No description provided for @autoAllPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-enhance all pages'**
+  String get autoAllPages;
+
+  /// No description provided for @autoAllWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimizing {count, plural, =1{1 page} other{{count} pages}} …'**
+  String autoAllWorking(int count);
+
+  /// No description provided for @autoCropped.
+  ///
+  /// In en, this message translates to:
+  /// **'page cropped'**
+  String get autoCropped;
+
+  /// No description provided for @autoRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'rotated'**
+  String get autoRotated;
+
+  /// No description provided for @autoFilterChosen.
+  ///
+  /// In en, this message translates to:
+  /// **'filter: {filter}'**
+  String autoFilterChosen(String filter);
+
+  /// No description provided for @autoAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page optimized} other{{count} pages optimized}}'**
+  String autoAllDone(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

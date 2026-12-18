@@ -561,3 +561,67 @@ Future<void> composeIdCardPage(List<String> cards, String dst) {
     File(dst).writeAsBytesSync(img.encodeJpg(page, quality: 92));
   });
 }
+
+/// Image statistics used by [chooseAutoFilter].
+class FilterStats {
+  const FilterStats({required this.colorful, required this.midtones, required this.ink});
+
+  /// Share of clearly colored pixels (logos, stamps, colored paper).
+  final double colorful;
+
+  /// Share of pixels between ink and paper after lighting normalization
+  /// (photos, gray areas, pencil).
+  final double midtones;
+
+  /// Share of dark pixels (text).
+  final double ink;
+
+  @override
+  String toString() =>
+      'colorful ${(colorful * 100).toStringAsFixed(1)}% '
+      'midtones ${(midtones * 100).toStringAsFixed(1)}% '
+      'ink ${(ink * 100).toStringAsFixed(1)}%';
+}
+
+FilterStats measureFilterStats(img.Image source) {
+  final src = source.format == img.Format.uint8 && source.numChannels == 3
+      ? source
+      : source.convert(format: img.Format.uint8, numChannels: 3);
+  final w = src.width;
+  final h = src.height;
+  final rgb = src.getBytes(order: img.ChannelOrder.rgb);
+  final n = w * h;
+  final lum = Uint8List(n);
+  for (var i = 0, j = 0; i < n; i++, j += 3) {
+    lum[i] = (rgb[j] * 299 + rgb[j + 1] * 587 + rgb[j + 2] * 114) ~/ 1000;
+  }
+  final bg = _estimateBackground(lum, w, h);
+  var colorful = 0, mid = 0, ink = 0;
+  for (var i = 0, j = 0; i < n; i++, j += 3) {
+    final r = rgb[j], g = rgb[j + 1], b = rgb[j + 2];
+    final chroma = math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
+    if (chroma > 50 && lum[i] > 40) colorful++;
+    final v = lum[i] * 255.0 / bg[i];
+    if (v < 110) {
+      ink++;
+    } else if (v < 215) {
+      mid++;
+    }
+  }
+  return FilterStats(colorful: colorful / n, midtones: mid / n, ink: ink / n);
+}
+
+/// Picks the filter that suits the page content best:
+/// - a photo without a detected page stays [PageFilter.original],
+/// - color (logos, stamps, colored paper) or many midtones (pictures,
+///   pencil, gray areas) → [PageFilter.enhanced], which keeps them,
+/// - clean text only → [PageFilter.blackWhite], the crispest result.
+PageFilter chooseAutoFilter(FilterStats s, {required bool pageFound}) {
+  // Large colored or gray areas without a page outline: a photo, not a sheet.
+  if (!pageFound && (s.midtones > 0.30 || s.colorful > 0.30)) return PageFilter.original;
+  // Even a small logo or stamp (well under 1 % of the page) should keep
+  // its color.
+  if (s.colorful > 0.004) return PageFilter.enhanced;
+  if (s.midtones > 0.08) return PageFilter.enhanced;
+  return PageFilter.blackWhite;
+}

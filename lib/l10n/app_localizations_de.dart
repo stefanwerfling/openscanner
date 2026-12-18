@@ -798,4 +798,51 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get factsTitle => 'Erkannte Angaben';
+
+  @override
+  String get factAmount => 'Betrag';
+
+  @override
+  String get factDate => 'Datum';
+
+  @override
+  String get factIban => 'IBAN';
+
+  @override
+  String get factTracking => 'Sendungsnummer';
+
+  @override
+  String get factPhone => 'Telefonnummer';
+
+  @override
+  String get factEmail => 'E-Mail-Adresse';
+
+  @override
+  String get factUrl => 'Link';
+
+  @override
+  String get factAddress => 'Adresse';
+
+  @override
+  String get factCall => 'Anrufen';
+
+  @override
+  String get factWriteMail => 'E-Mail schreiben';
+
+  @override
+  String get factOpenLink => 'Link öffnen';
+
+  @override
+  String get factOpenMap => 'In Karte zeigen';
+
+  @override
+  String factCopied(String value) {
+    return 'Kopiert: $value';
+  }
+
+  @override
+  String get factOpenFailed => 'Keine App zum Öffnen gefunden';
 }

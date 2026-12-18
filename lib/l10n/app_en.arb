@@ -487,5 +487,27 @@
         "type": "int"
       }
     }
-  }
+  },
+  "factsTitle": "Details found",
+  "factAmount": "Amount",
+  "factDate": "Date",
+  "factIban": "IBAN",
+  "factTracking": "Tracking number",
+  "factPhone": "Phone number",
+  "factEmail": "Email address",
+  "factUrl": "Link",
+  "factAddress": "Address",
+  "factCall": "Call",
+  "factWriteMail": "Write email",
+  "factOpenLink": "Open link",
+  "factOpenMap": "Show on map",
+  "factCopied": "Copied: {value}",
+  "@factCopied": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "factOpenFailed": "No app found to open this"
 }

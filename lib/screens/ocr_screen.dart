@@ -6,8 +6,10 @@ import '../models/document.dart';
 import '../services/ai_ocr_service.dart';
 import '../services/document_store.dart';
 import '../services/export_service.dart';
+import '../services/fact_service.dart';
 import '../services/ocr_service.dart';
 import '../widgets/common.dart';
+import 'fact_bar.dart';
 import 'settings_screen.dart';
 
 enum _Engine { offline, ai }
@@ -33,6 +35,10 @@ class _OcrScreenState extends State<OcrScreen> {
   bool _loading = true;
   double _progress = 0;
   Object? _error;
+  List<DocumentFact> _facts = const [];
+
+  /// Incremented per extraction so a slow, outdated one is dropped.
+  int _factRun = 0;
 
   @override
   void initState() {
@@ -63,6 +69,8 @@ class _OcrScreenState extends State<OcrScreen> {
       _loading = true;
       _progress = 0;
       _error = null;
+      _facts = const [];
+      _factRun++;
     });
     void progress(int done, int total) {
       if (mounted) setState(() => _progress = done / total);
@@ -93,6 +101,7 @@ class _OcrScreenState extends State<OcrScreen> {
         _controller.text = OcrService.joinPages(texts, context.l10n.pageHeader);
         _loading = false;
       });
+      _loadFacts(texts.join('\n\n'));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -170,12 +179,19 @@ class _OcrScreenState extends State<OcrScreen> {
     return true;
   }
 
+  Future<void> _loadFacts(String text) async {
+    final run = ++_factRun;
+    final facts = await FactService.extract(text);
+    if (mounted && !_loading && run == _factRun) setState(() => _facts = facts);
+  }
+
   void _switch(_Engine engine) {
     if (engine == _engine) return;
     setState(() {
       _engine = engine;
       _controller.clear();
       _error = null;
+      _facts = const [];
     });
     _run();
   }
@@ -236,6 +252,7 @@ class _OcrScreenState extends State<OcrScreen> {
               onSelectionChanged: _loading ? null : (s) => _switch(s.first),
             ),
           ),
+          if (!_loading && _facts.isNotEmpty) FactBar(facts: _facts),
           Expanded(child: _body(aiPending)),
         ],
       ),

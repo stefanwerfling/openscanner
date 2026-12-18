@@ -1394,6 +1394,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 page optimized} other{{count} pages optimized}}'**
   String autoAllDone(int count);
+
+  /// No description provided for @factsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Details found'**
+  String get factsTitle;
+
+  /// No description provided for @factAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get factAmount;
+
+  /// No description provided for @factDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get factDate;
+
+  /// No description provided for @factIban.
+  ///
+  /// In en, this message translates to:
+  /// **'IBAN'**
+  String get factIban;
+
+  /// No description provided for @factTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking number'**
+  String get factTracking;
+
+  /// No description provided for @factPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get factPhone;
+
+  /// No description provided for @factEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get factEmail;
+
+  /// No description provided for @factUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get factUrl;
+
+  /// No description provided for @factAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get factAddress;
+
+  /// No description provided for @factCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get factCall;
+
+  /// No description provided for @factWriteMail.
+  ///
+  /// In en, this message translates to:
+  /// **'Write email'**
+  String get factWriteMail;
+
+  /// No description provided for @factOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get factOpenLink;
+
+  /// No description provided for @factOpenMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on map'**
+  String get factOpenMap;
+
+  /// No description provided for @factCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied: {value}'**
+  String factCopied(String value);
+
+  /// No description provided for @factOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No app found to open this'**
+  String get factOpenFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

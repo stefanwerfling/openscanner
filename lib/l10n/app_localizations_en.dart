@@ -797,4 +797,51 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get factsTitle => 'Details found';
+
+  @override
+  String get factAmount => 'Amount';
+
+  @override
+  String get factDate => 'Date';
+
+  @override
+  String get factIban => 'IBAN';
+
+  @override
+  String get factTracking => 'Tracking number';
+
+  @override
+  String get factPhone => 'Phone number';
+
+  @override
+  String get factEmail => 'Email address';
+
+  @override
+  String get factUrl => 'Link';
+
+  @override
+  String get factAddress => 'Address';
+
+  @override
+  String get factCall => 'Call';
+
+  @override
+  String get factWriteMail => 'Write email';
+
+  @override
+  String get factOpenLink => 'Open link';
+
+  @override
+  String get factOpenMap => 'Show on map';
+
+  @override
+  String factCopied(String value) {
+    return 'Copied: $value';
+  }
+
+  @override
+  String get factOpenFailed => 'No app found to open this';
 }

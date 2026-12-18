@@ -216,5 +216,20 @@
   "autoCropped": "Seite zugeschnitten",
   "autoRotated": "gedreht",
   "autoFilterChosen": "Filter: {filter}",
-  "autoAllDone": "{count, plural, =1{1 Seite optimiert} other{{count} Seiten optimiert}}"
+  "autoAllDone": "{count, plural, =1{1 Seite optimiert} other{{count} Seiten optimiert}}",
+  "factsTitle": "Erkannte Angaben",
+  "factAmount": "Betrag",
+  "factDate": "Datum",
+  "factIban": "IBAN",
+  "factTracking": "Sendungsnummer",
+  "factPhone": "Telefonnummer",
+  "factEmail": "E-Mail-Adresse",
+  "factUrl": "Link",
+  "factAddress": "Adresse",
+  "factCall": "Anrufen",
+  "factWriteMail": "E-Mail schreiben",
+  "factOpenLink": "Link öffnen",
+  "factOpenMap": "In Karte zeigen",
+  "factCopied": "Kopiert: {value}",
+  "factOpenFailed": "Keine App zum Öffnen gefunden"
 }

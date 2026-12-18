@@ -42,6 +42,7 @@ class OcrService {
       for (var i = 0; i < pages.length; i++) {
         PageOcr? best;
         var bestScore = -1.0;
+        Object? lastError;
         for (final variant in OcrVariant.values) {
           final file = File(p.join(tmp.path, 'ocr_${i}_${variant.name}.jpg'));
           try {
@@ -61,11 +62,15 @@ class OcrService {
             }
           } catch (e) {
             debugPrint('OCR variant ${variant.name} failed: $e');
+            lastError = e;
           } finally {
             if (await file.exists()) await file.delete();
           }
           onProgress?.call(++done, total);
         }
+        // If every variant failed, the recognizer itself is broken: report
+        // it instead of returning (and storing) an empty text.
+        if (best == null && lastError != null) throw lastError;
         results.add(best ?? const PageOcr(text: '', lines: []));
       }
       return results;

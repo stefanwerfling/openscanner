@@ -5,3 +5,10 @@
 -dontwarn com.google.mlkit.vision.text.devanagari.**
 -dontwarn com.google.mlkit.vision.text.japanese.**
 -dontwarn com.google.mlkit.vision.text.korean.**
+
+# ML Kit accesses its internal (protobuf-lite) classes via reflection.
+# Obfuscated or stripped, text recognition fails in release builds with a
+# NullPointerException in ...internal.mlkit_vision_common.zzmj.<init>.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_** { *; }
+-keep class com.google_mlkit_** { *; }

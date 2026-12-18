@@ -297,7 +297,10 @@ class DocumentStore extends ChangeNotifier {
     final file = File(p.join(docDir(doc), name));
     if (!await file.exists()) return null;
     try {
-      return PageOcr.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>);
+      final ocr = PageOcr.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>);
+      // Empty results are recognized again: earlier release builds stored
+      // an empty text when the recognizer failed.
+      return ocr.text.trim().isEmpty ? null : ocr;
     } catch (_) {
       return null;
     }

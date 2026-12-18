@@ -113,8 +113,21 @@ class FactService {
       final fact = DocumentFact(kind, text);
       if (list.length < maxPerKind && !list.contains(fact)) list.add(fact);
     }
-    return [
+    final all = [
       for (final kind in FactKind.values) ...?byKind[kind],
+    ];
+    // ML Kit also reports pieces of longer details, e.g. digits of an IBAN
+    // as a phone number or the domain of an email address as a link.
+    String compact(String s) => s.replaceAll(RegExp(r'[\s\-()/.]'), '').toLowerCase();
+    return [
+      for (final fact in all)
+        if (!all.any(
+          (other) =>
+              other.kind != fact.kind &&
+              other.text.length > fact.text.length &&
+              compact(other.text).contains(compact(fact.text)),
+        ))
+          fact,
     ];
   }
 

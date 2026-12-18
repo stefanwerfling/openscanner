@@ -35,7 +35,8 @@ class CodeService {
       await scanner.close();
     }
     debugPrint('Codes found: ${facts.length}');
-    return facts.toList();
+    // Payment codes first, the most useful detail on an invoice.
+    return facts.toList()..sort((a, b) => a.kind.index.compareTo(b.kind.index));
   }
 
   /// Converts a scanned code; `null` if it holds nothing useful.

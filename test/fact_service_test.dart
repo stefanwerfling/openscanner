@@ -33,6 +33,21 @@ void main() {
       expect(facts.map((f) => f.text), ['18.12.2026', '18.12', '1. Januar 2027']);
     });
 
+    test('drops pieces of longer details', () {
+      final facts = FactService.collectFacts([
+        (EntityType.iban, 'DE89 3704 0044 0532 0130 00'),
+        (EntityType.phone, '0044 0532 0130'),
+        (EntityType.phone, '0711 123456'),
+        (EntityType.email, 'info@stadtwerke-muster.de'),
+        (EntityType.url, '-muster.de'),
+      ]);
+      expect(facts.map((f) => f.text), [
+        'DE89 3704 0044 0532 0130 00',
+        '0711 123456',
+        'info@stadtwerke-muster.de',
+      ]);
+    });
+
     test('keeps at most maxPerKind facts per kind', () {
       final facts = FactService.collectFacts([
         for (var i = 0; i < 10; i++) (EntityType.money, '$i,00 €'),

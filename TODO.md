@@ -3,7 +3,6 @@
 ## Planned
 - [ ] Test the live scanner on the device (new edge detection; 3–4 pages,
   then page 1 again → duplicate warning) and adjust thresholds if needed
-- [ ] Test the English/German UI on the device (switch the system language)
 - [ ] iOS: German permission texts (`de.lproj/InfoPlist.strings`, needs to
   be added to the Xcode project)
 
@@ -37,4 +36,4 @@
   Calibration: `dart run tool/detector_eval.dart`
 - [x] Code, comments and commit messages in English
 - [x] UI localized in English and German (follows the system language,
-  falls back to English)
+  falls back to English); tested on the device (2026-12-18)

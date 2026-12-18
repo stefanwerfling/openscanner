@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../models/document.dart';
 import '../services/ai_ocr_service.dart';
 import '../services/document_store.dart';
+import '../services/code_service.dart';
 import '../services/export_service.dart';
 import '../services/fact_service.dart';
 import '../services/ocr_service.dart';
@@ -181,8 +182,17 @@ class _OcrScreenState extends State<OcrScreen> {
 
   Future<void> _loadFacts(String text) async {
     final run = ++_factRun;
+    final store = DocumentStore.instance;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    // Codes first: a payment code is the most useful detail on an invoice.
+    final codes = await CodeService.scan(
+      [for (final page in widget.pages) store.originalFile(widget.document, page).path],
+      locale: locale,
+    );
     final facts = await FactService.extract(text);
-    if (mounted && !_loading && run == _factRun) setState(() => _facts = facts);
+    if (mounted && !_loading && run == _factRun) {
+      setState(() => _facts = {...codes, ...facts}.toList());
+    }
   }
 
   void _switch(_Engine engine) {

@@ -1484,6 +1484,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No app found to open this'**
   String get factOpenFailed;
+
+  /// No description provided for @factPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get factPayment;
+
+  /// No description provided for @factWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get factWifi;
+
+  /// No description provided for @factContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get factContact;
+
+  /// No description provided for @factCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get factCode;
+
+  /// No description provided for @factFromCode.
+  ///
+  /// In en, this message translates to:
+  /// **'from QR code/barcode'**
+  String get factFromCode;
+
+  /// No description provided for @fieldRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient'**
+  String get fieldRecipient;
+
+  /// No description provided for @fieldReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get fieldReference;
+
+  /// No description provided for @fieldNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get fieldNetwork;
+
+  /// No description provided for @fieldPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get fieldPassword;
+
+  /// No description provided for @fieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get fieldName;
+
+  /// No description provided for @fieldOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization'**
+  String get fieldOrganization;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

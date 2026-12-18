@@ -3,18 +3,45 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_entity_extraction/google_mlkit_entity_extraction.dart';
 
-/// Kind of a useful detail found in a document's text.
-enum FactKind { amount, date, iban, tracking, phone, email, url, address }
+/// Kind of a useful detail found in a document's text or in a QR code or
+/// barcode on its pages.
+enum FactKind {
+  /// Transfer data from a payment QR code (GiroCode / EPC).
+  payment,
+  amount,
+  date,
+  iban,
+  tracking,
+  phone,
+  email,
+  url,
+  address,
+  wifi,
+  contact,
 
-/// A detail found in a document's text, e.g. an amount or an IBAN.
+  /// Any other code content (plain text, product number …).
+  code,
+}
+
+/// A labeled part of a detail, e.g. the IBAN of a payment code.
+enum FactField { recipient, iban, bic, amount, reference, network, password, name, organization, phone, email, address, url }
+
+/// A detail found in a document, e.g. an amount, an IBAN or a QR code.
 @immutable
 class DocumentFact {
-  const DocumentFact(this.kind, this.text);
+  const DocumentFact(this.kind, this.text, {this.fields = const [], this.fromCode = false});
 
   final FactKind kind;
 
-  /// The text as it appears in the document (whitespace normalized).
+  /// The text as it appears in the document (whitespace normalized), or a
+  /// short summary for codes.
   final String text;
+
+  /// Parts that can be copied one by one (payment, Wi-Fi, contact codes).
+  final List<(FactField, String)> fields;
+
+  /// Whether this was read from a QR code or barcode.
+  final bool fromCode;
 
   @override
   bool operator ==(Object other) => other is DocumentFact && other.kind == kind && other.text == text;

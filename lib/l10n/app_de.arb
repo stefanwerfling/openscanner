@@ -231,5 +231,16 @@
   "factOpenLink": "Link öffnen",
   "factOpenMap": "In Karte zeigen",
   "factCopied": "Kopiert: {value}",
-  "factOpenFailed": "Keine App zum Öffnen gefunden"
+  "factOpenFailed": "Keine App zum Öffnen gefunden",
+  "factPayment": "Überweisung",
+  "factWifi": "WLAN",
+  "factContact": "Kontakt",
+  "factCode": "Code",
+  "factFromCode": "aus QR-/Barcode",
+  "fieldRecipient": "Empfänger",
+  "fieldReference": "Verwendungszweck",
+  "fieldNetwork": "Netzwerk",
+  "fieldPassword": "Passwort",
+  "fieldName": "Name",
+  "fieldOrganization": "Firma"
 }

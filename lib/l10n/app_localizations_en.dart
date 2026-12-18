@@ -844,4 +844,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get factOpenFailed => 'No app found to open this';
+
+  @override
+  String get factPayment => 'Payment';
+
+  @override
+  String get factWifi => 'Wi-Fi';
+
+  @override
+  String get factContact => 'Contact';
+
+  @override
+  String get factCode => 'Code';
+
+  @override
+  String get factFromCode => 'from QR code/barcode';
+
+  @override
+  String get fieldRecipient => 'Recipient';
+
+  @override
+  String get fieldReference => 'Reference';
+
+  @override
+  String get fieldNetwork => 'Network';
+
+  @override
+  String get fieldPassword => 'Password';
+
+  @override
+  String get fieldName => 'Name';
+
+  @override
+  String get fieldOrganization => 'Organization';
 }

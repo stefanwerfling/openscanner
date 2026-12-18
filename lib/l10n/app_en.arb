@@ -509,5 +509,16 @@
       }
     }
   },
-  "factOpenFailed": "No app found to open this"
+  "factOpenFailed": "No app found to open this",
+  "factPayment": "Payment",
+  "factWifi": "Wi-Fi",
+  "factContact": "Contact",
+  "factCode": "Code",
+  "factFromCode": "from QR code/barcode",
+  "fieldRecipient": "Recipient",
+  "fieldReference": "Reference",
+  "fieldNetwork": "Network",
+  "fieldPassword": "Password",
+  "fieldName": "Name",
+  "fieldOrganization": "Organization"
 }

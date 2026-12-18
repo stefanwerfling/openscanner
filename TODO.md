@@ -9,7 +9,8 @@
 - [ ] Backup/restore and auto-export (folder, WebDAV/Nextcloud)
 - [ ] Shadow removal in the enhanced filter (check the current result first)
 - [ ] Receive images/PDFs shared from other apps; import, merge and split PDFs
-- [ ] Book mode (split a double page), QR codes, business card → contact, tags
+- [x] QR codes and barcodes on pages (payment codes, Wi-Fi, contacts, links)
+- [ ] Book mode (split a double page), business card → contact, tags
 
 ## Done
 - [x] Scanning with edge detection (ML Kit / VisionKit), gallery import

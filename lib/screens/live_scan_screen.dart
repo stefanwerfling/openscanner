@@ -173,7 +173,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       final bgra = image.format.group == ImageFormatGroup.bgra8888;
       final yuv = !bgra && image.planes.length >= 3;
       final landscape = image.width > image.height;
-      final gray = sampleLuma(
+      GrayImage sample({required bool whiteness}) => sampleLuma(
         plane.bytes,
         width: image.width,
         height: image.height,
@@ -185,9 +185,15 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
         v: yuv ? image.planes[2].bytes : null,
         uvRowStride: yuv ? image.planes[1].bytesPerRow : 0,
         uvPixelStride: yuv ? (image.planes[1].bytesPerPixel ?? 1) : 1,
+        whiteness: whiteness,
       );
-      final result = await _analyzeLive(gray);
-      if (mounted) _handleLive(result.$1, result.$2, gray.width / gray.height);
+      // Both images are sampled here, because the camera buffer is only
+      // valid during this callback; the brightness image is only analyzed
+      // if nothing is found in the whiteness image (colored cards).
+      final white = sample(whiteness: true);
+      final luma = yuv || bgra ? sample(whiteness: false) : null;
+      final result = await _analyzeLive(white, luma);
+      if (mounted) _handleLive(result.$1, result.$2, white.width / white.height);
     } catch (e) {
       debugPrint('Live detection: $e');
     } finally {
@@ -714,10 +720,11 @@ class _QuadPainter extends CustomPainter {
 
 // Isolate calls as top-level functions so that no state gets copied along.
 
-Future<(List<double>?, Float32List?)> _analyzeLive(GrayImage gray) => Isolate.run(() {
-  final quad = detectPage(gray);
-  return (quad, quad == null ? null : pageSignature(gray, quad));
-});
+Future<(List<double>?, Float32List?)> _analyzeLive(GrayImage white, GrayImage? luma) =>
+    Isolate.run(() {
+      final found = detectPageAny([() => white, if (luma != null) () => luma]);
+      return (found?.quad, found == null ? null : pageSignature(found.gray, found.quad));
+    });
 
 Future<StillAnalysis> _analyzeStillIsolate(String path, List<double>? quad, double aspect) =>
     Isolate.run(() => analyzeStill(path, fallbackQuad: quad, fallbackAspect: aspect));

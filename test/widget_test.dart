@@ -589,6 +589,82 @@ void main() {
       }
     });
 
+    // Dark surface with a card of the given color (with a few light bars as
+    // printing), RGB, distorted by perspective.
+    img.Image cardScene(List<double> quad, (int, int, int) color, {int w = 240, int h = 320}) {
+      const cw = 428; // 85.6 × 54 mm
+      const ch = 270;
+      final pts = [for (var i = 0; i < 4; i++) (quad[i * 2] * (w - 1), quad[i * 2 + 1] * (h - 1))];
+      final hm = homography(pts, [
+        (0.0, 0.0),
+        (cw - 1.0, 0.0),
+        (cw - 1.0, ch - 1.0),
+        (0.0, ch - 1.0),
+      ]);
+      final out = img.Image(width: w, height: h);
+      final noise = math.Random(7);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final d = hm[6] * x + hm[7] * y + 1;
+          final u = ((hm[0] * x + hm[1] * y + hm[2]) / d).round();
+          final v = ((hm[3] * x + hm[4] * y + hm[5]) / d).round();
+          final inside = u >= 0 && v >= 0 && u < cw && v < ch;
+          final printing = inside && u > 40 && u < 300 && (v ~/ 30).isOdd && v > 100 && v < 240;
+          final (r, g, b) = !inside
+              ? (35, 35, 40)
+              : printing
+              ? (220, 235, 220)
+              : color;
+          int n(int c) => (c + noise.nextInt(9) - 4).clamp(0, 255);
+          out.setPixelRgb(x, y, n(r), n(g), n(b));
+        }
+      }
+      return out;
+    }
+
+    test('colored card: found via brightness when whiteness fails', () async {
+      const quad = [0.18, 0.36, 0.82, 0.33, 0.85, 0.63, 0.15, 0.65];
+      final scene = cardScene(quad, (25, 140, 60)); // saturated green
+      final white = grayFromImage(scene, whiteness: true);
+      expect(detectPage(white), isNull, reason: 'green is dark in the whiteness image');
+
+      final found = detectPageAny([() => white, () => grayFromImage(scene)]);
+      expect(found, isNotNull);
+      for (var i = 0; i < 8; i++) {
+        expect((found!.quad[i] - quad[i]).abs(), lessThan(0.02), reason: 'coordinate $i');
+      }
+
+      final tmp = await Directory.systemTemp.createTemp('openscanner_card');
+      addTearDown(() => tmp.delete(recursive: true));
+      final photo = File(p.join(tmp.path, 'card.jpg'))..writeAsBytesSync(img.encodeJpg(scene));
+      final still = analyzeStill(photo.path);
+      expect(still.quad, isNotNull);
+      expect(still.signature, isNotNull);
+    });
+
+    test('cards of other colors are found as well', () {
+      const quad = [0.18, 0.36, 0.82, 0.33, 0.85, 0.63, 0.15, 0.65];
+      const colors = {
+        'red': (180, 30, 40),
+        'blue': (30, 60, 170),
+        'light blue': (120, 170, 220),
+        'yellow': (220, 190, 30),
+        'dark green': (20, 90, 45),
+        'white': (235, 235, 235),
+      };
+      for (final MapEntry(key: name, value: color) in colors.entries) {
+        final scene = cardScene(quad, color);
+        final found = detectPageAny([
+          () => grayFromImage(scene, whiteness: true),
+          () => grayFromImage(scene),
+        ]);
+        expect(found, isNotNull, reason: name);
+        for (var i = 0; i < 8; i++) {
+          expect((found!.quad[i] - quad[i]).abs(), lessThan(0.02), reason: '$name, coordinate $i');
+        }
+      }
+    });
+
     test('no sheet → no detection', () {
       final g = scene(const [0, 0, 0.01, 0, 0.01, 0.01, 0, 0.01], 1);
       expect(detectPage(g), isNull);

@@ -19,9 +19,9 @@ class GrayImage {
 /// [targetLong] pixels on the long edge, rotated by [quarterTurns] × 90°
 /// clockwise.
 ///
-/// With color planes ([u], [v] for YUV 4:2:0, or [bgra]) the "whiteness"
-/// (smallest RGB channel) is used instead of the brightness, see
-/// [grayFromImage].
+/// With color planes ([u], [v] for YUV 4:2:0, or [bgra]) and [whiteness]
+/// the "whiteness" (smallest RGB channel) is used instead of the brightness,
+/// see [grayFromImage].
 GrayImage sampleLuma(
   Uint8List bytes, {
   required int width,
@@ -36,6 +36,7 @@ GrayImage sampleLuma(
   int uvRowStride = 0,
   int uvPixelStride = 1,
   bool bgra = false,
+  bool whiteness = true,
 }) {
   final step = math.max(1, (math.max(width, height) / targetLong).ceil());
   final sw = width ~/ step;
@@ -53,8 +54,10 @@ GrayImage sampleLuma(
       int value;
       if (bgra) {
         final o = row + sx * 4;
-        value = math.min(bytes[o], math.min(bytes[o + 1], bytes[o + 2]));
-      } else if (yuv) {
+        value = whiteness
+            ? math.min(bytes[o], math.min(bytes[o + 1], bytes[o + 2]))
+            : (bytes[o + 2] * 77 + bytes[o + 1] * 150 + bytes[o] * 29) >> 8;
+      } else if (yuv && whiteness) {
         final yy = bytes[row + sx * pixelStride];
         final uvIndex = (sy >> 1) * uvRowStride + (sx >> 1) * uvPixelStride;
         final cb = u[uvIndex] - 128;
@@ -83,6 +86,8 @@ GrayImage sampleLuma(
 /// With [whiteness] the smallest color channel is used instead of the
 /// brightness: paper (neutral, bright) stays bright, skin, wood and colored
 /// light become dark. This separates the sheet from the hand holding it.
+/// Saturated colored objects (e.g. a green card) become dark as well, so
+/// detection falls back to the brightness image, see [detectPageAny].
 GrayImage grayFromImage(img.Image image, {int targetLong = 480, bool whiteness = false}) {
   final longest = math.max(image.width, image.height);
   var small = image;
@@ -566,12 +571,35 @@ StillAnalysis analyzeStill(String path, {List<double>? fallbackQuad, double? fal
   final decoded = img.decodeImage(File(path).readAsBytesSync());
   if (decoded == null) throw const FormatException('Photo not readable');
   final image = img.bakeOrientation(decoded);
-  final g = grayFromImage(image, targetLong: 320, whiteness: true);
+  final white = grayFromImage(image, targetLong: 320, whiteness: true);
   final aspect = image.width / image.height;
+  final found = detectPageAny([() => white, () => grayFromImage(image, targetLong: 320)]);
+  if (found != null) {
+    return StillAnalysis(found.quad, pageSignature(found.gray, found.quad), aspect);
+  }
   final fallbackOk =
       fallbackQuad != null && fallbackAspect != null && (fallbackAspect - aspect).abs() < 0.03;
-  final quad = detectPage(g) ?? (fallbackOk ? fallbackQuad : null);
-  return StillAnalysis(quad, quad == null ? null : pageSignature(g, quad), aspect);
+  final quad = fallbackOk ? fallbackQuad : null;
+  return StillAnalysis(quad, quad == null ? null : pageSignature(white, quad), aspect);
+}
+
+/// A detected page: its corners and the grayscale image they were found in.
+typedef PageDetection = ({List<double> quad, GrayImage gray});
+
+/// Runs [detectPage] on the images from [grays] in order and returns the
+/// first hit. Images are created lazily, so later ones only cost time when
+/// the earlier ones fail.
+///
+/// Typical order: whiteness first (white paper, robust against hands and
+/// wood), then brightness (colored cards and sheets, whose smallest color
+/// channel is too dark to stand out).
+PageDetection? detectPageAny(List<GrayImage Function()> grays) {
+  for (final make in grays) {
+    final g = make();
+    final quad = detectPage(g);
+    if (quad != null) return (quad: quad, gray: g);
+  }
+  return null;
 }
 
 // --- Helpers ----------------------------------------------------------------

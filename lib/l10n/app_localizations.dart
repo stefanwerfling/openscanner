@@ -1316,6 +1316,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan. Enhance. Share.'**
   String get tagline;
+
+  /// No description provided for @nameSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Name suggestion: {name}'**
+  String nameSuggestion(String name);
+
+  /// No description provided for @apply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get apply;
+
+  /// No description provided for @suggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get suggestions;
+
+  /// No description provided for @lookingForSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the text for suggestions …'**
+  String get lookingForSuggestions;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

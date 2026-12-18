@@ -203,5 +203,9 @@
   "recentSection": "Zuletzt bearbeitet",
   "allDocumentsSection": "Alle Dokumente",
   "idCardShort": "Ausweis",
-  "tagline": "Scannen. Verbessern. Teilen."
+  "tagline": "Scannen. Verbessern. Teilen.",
+  "nameSuggestion": "Namensvorschlag: {name}",
+  "apply": "Übernehmen",
+  "suggestions": "Vorschläge",
+  "lookingForSuggestions": "Lese den Text für Vorschläge …"
 }

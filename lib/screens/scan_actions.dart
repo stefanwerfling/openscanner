@@ -99,7 +99,34 @@ Future<ScanDocument?> createDocumentFrom(
     await DocumentStore.instance.deleteDocument(doc);
     return null;
   }
+  _offerNameSuggestion(context, doc);
   return doc;
+}
+
+/// Reads the first page in the background and, if a name can be derived
+/// from it, offers it in a snackbar, unless the document was renamed in the
+/// meantime.
+void _offerNameSuggestion(BuildContext context, ScanDocument doc) {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
+  final store = DocumentStore.instance;
+  final original = doc.name;
+  store.suggestNames(doc).then((names) {
+    if (names.isEmpty || doc.name != original || !store.documents.contains(doc)) return;
+    final name = names.first;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.nameSuggestion(name)),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: l10n.apply,
+          onPressed: () {
+            if (doc.name == original) store.rename(doc, name);
+          },
+        ),
+      ),
+    );
+  });
 }
 
 /// Appends scanned or imported pages to [doc].

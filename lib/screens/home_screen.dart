@@ -100,7 +100,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _rename(ScanDocument doc) async {
-    final name = await promptText(context, title: context.l10n.rename, initial: doc.name);
+    final name = await promptText(
+      context,
+      title: context.l10n.rename,
+      initial: doc.name,
+      suggestions: _store.suggestNames(doc),
+    );
     if (name != null) await _store.rename(doc, name);
   }
 

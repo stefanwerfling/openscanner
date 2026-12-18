@@ -738,4 +738,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagline => 'Scan. Enhance. Share.';
+
+  @override
+  String nameSuggestion(String name) {
+    return 'Name suggestion: $name';
+  }
+
+  @override
+  String get apply => 'Apply';
+
+  @override
+  String get suggestions => 'Suggestions';
+
+  @override
+  String get lookingForSuggestions => 'Reading the text for suggestions …';
 }

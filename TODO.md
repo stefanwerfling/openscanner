@@ -6,6 +6,11 @@
 - [ ] iOS: German permission texts (`de.lproj/InfoPlist.strings`, needs to
   be added to the Xcode project)
 
+- [ ] Backup/restore and auto-export (folder, WebDAV/Nextcloud)
+- [ ] Shadow removal in the enhanced filter (check the current result first)
+- [ ] Receive images/PDFs shared from other apps; import, merge and split PDFs
+- [ ] Book mode (split a double page), QR codes, business card → contact, tags
+
 ## Done
 - [x] Scanning with edge detection (ML Kit / VisionKit), gallery import
 - [x] Document list with search and sorting
@@ -37,3 +42,5 @@
 - [x] Code, comments and commit messages in English
 - [x] UI localized in English and German (follows the system language,
   falls back to English); tested on the device (2026-12-18)
+- [x] Name suggestions from the recognized text (type, sender, date),
+  offered after scanning and in the rename dialog

@@ -21,7 +21,12 @@ class DocumentScreen extends StatelessWidget {
   DocumentStore get _store => DocumentStore.instance;
 
   Future<void> _rename(BuildContext context) async {
-    final name = await promptText(context, title: context.l10n.rename, initial: document.name);
+    final name = await promptText(
+      context,
+      title: context.l10n.rename,
+      initial: document.name,
+      suggestions: _store.suggestNames(document),
+    );
     if (name != null) await _store.rename(document, name);
   }
 

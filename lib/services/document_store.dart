@@ -10,6 +10,7 @@ import '../models/document.dart';
 import '../models/ocr.dart';
 import 'ai_ocr_service.dart';
 import 'image_processing.dart';
+import 'name_suggester.dart';
 import 'ocr_service.dart';
 
 /// Result of adding images.
@@ -259,6 +260,35 @@ class DocumentStore extends ChangeNotifier {
       ..ocrFile = name
       ..ocrText = ocr.text;
     await _commit(null);
+  }
+
+  /// Name suggestions from the text of the first page (see
+  /// [suggestDocumentNames]). Recognizes the page if it has no text yet and
+  /// stores the result, so the page also becomes searchable. Never throws.
+  Future<List<String>> suggestNames(ScanDocument doc) async {
+    try {
+      if (doc.pages.isEmpty) return const [];
+      final page = doc.pages.first;
+      var ocr = await loadOcr(doc, page);
+      if (ocr == null) {
+        if (!OcrService.isSupported) return const [];
+        final input = ocrInput(doc, page);
+        final fresh = (await OcrService.recognize([input])).first;
+        // The page may have been edited or deleted in the meantime.
+        if (!_documents.contains(doc) ||
+            !doc.pages.contains(page) ||
+            page.rotation != input.rotation ||
+            !listEquals(page.crop, input.crop)) {
+          return const [];
+        }
+        await saveOcr(doc, page, fresh);
+        ocr = fresh;
+      }
+      return suggestDocumentNames(ocr, fallbackDate: doc.createdAt);
+    } catch (e) {
+      debugPrint('Name suggestion failed: $e');
+      return const [];
+    }
   }
 
   Future<PageOcr?> loadOcr(ScanDocument doc, ScanPage page) async {

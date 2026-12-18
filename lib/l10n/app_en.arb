@@ -446,5 +446,16 @@
   "recentSection": "Recently edited",
   "allDocumentsSection": "All documents",
   "idCardShort": "ID card",
-  "tagline": "Scan. Enhance. Share."
+  "tagline": "Scan. Enhance. Share.",
+  "nameSuggestion": "Name suggestion: {name}",
+  "@nameSuggestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "apply": "Apply",
+  "suggestions": "Suggestions",
+  "lookingForSuggestions": "Reading the text for suggestions …"
 }

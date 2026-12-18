@@ -44,24 +44,37 @@ Future<T?> runBusy<T>(BuildContext context, String message, Future<T> Function()
   }
 }
 
+/// Asks for a text. Optional [suggestions] appear as chips below the field
+/// once available; tapping one fills the field.
 Future<String?> promptText(
   BuildContext context, {
   required String title,
   String initial = '',
   String? confirmLabel,
+  Future<List<String>>? suggestions,
 }) {
   final controller = TextEditingController(text: initial)
     ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
+  final field = TextField(
+    controller: controller,
+    autofocus: true,
+    textCapitalization: TextCapitalization.sentences,
+    onSubmitted: (v) => Navigator.pop(context, v),
+  );
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        onSubmitted: (v) => Navigator.pop(ctx, v),
-      ),
+      content: suggestions == null
+          ? field
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                field,
+                _Suggestions(future: suggestions, controller: controller),
+              ],
+            ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
         FilledButton(
@@ -276,6 +289,68 @@ class AppLogo extends StatelessWidget {
         height: size,
         filterQuality: FilterQuality.medium,
       ),
+    );
+  }
+}
+
+class _Suggestions extends StatelessWidget {
+  const _Suggestions({required this.future, required this.controller});
+
+  final Future<List<String>> future;
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return FutureBuilder<List<String>>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(context.l10n.lookingForSuggestions, style: muted)),
+              ],
+            ),
+          );
+        }
+        final names = snap.data ?? const <String>[];
+        if (names.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.l10n.suggestions, style: muted),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final name in names)
+                    ActionChip(
+                      avatar: const Icon(Icons.auto_awesome, size: 16),
+                      label: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      ),
+                      onPressed: () => controller
+                        ..text = name
+                        ..selection = TextSelection.collapsed(offset: name.length),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

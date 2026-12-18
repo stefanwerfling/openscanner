@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Content stays inside the adaptive icon safe zone (r = 313 around the center). -->
+  <defs>
+    <linearGradient id="scan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8CFFC6" stop-opacity="0"/>
+      <stop offset="0.2" stop-color="#8CFFC6"/>
+      <stop offset="0.8" stop-color="#8CFFC6"/>
+      <stop offset="1" stop-color="#8CFFC6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8CFFC6" stop-opacity="0"/>
+      <stop offset="1" stop-color="#8CFFC6" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
+      <feOffset dy="10" result="b"/>
+      <feFlood flood-color="#00301C" flood-opacity="0.35"/>
+      <feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g transform="translate(512 512) scale(1.1) translate(-512 -512)">
+  <!-- Page with folded corner -->
+  <g filter="url(#shadow)">
+    <path d="M 404 340 H 574 L 636 402 V 668 Q 636 684 620 684 H 404 Q 388 684 388 668 V 356 Q 388 340 404 340 Z" fill="#FFFFFF"/>
+  </g>
+  <path d="M 574 340 V 386 Q 574 402 590 402 H 636 Z" fill="#CDEBDD"/>
+  <!-- Text lines -->
+  <g fill="#1B8A5A">
+    <rect x="426" y="382" width="104" height="22" rx="11"/>
+  </g>
+  <g fill="#A9D3BF">
+    <rect x="426" y="436" width="172" height="18" rx="9"/>
+    <rect x="426" y="468" width="150" height="18" rx="9"/>
+    <rect x="426" y="580" width="172" height="18" rx="9"/>
+    <rect x="426" y="612" width="128" height="18" rx="9"/>
+  </g>
+  <!-- Scanned area above the scan line -->
+  <rect x="388" y="500" width="248" height="30" fill="url(#glow)"/>
+  <!-- Scan line -->
+  <rect x="318" y="524" width="388" height="16" rx="8" fill="url(#scan)"/>
+  <!-- Viewfinder corners -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 330 382 V 330 Q 330 300 360 300 H 412"/>
+    <path d="M 612 300 H 664 Q 694 300 694 330 V 382"/>
+    <path d="M 694 642 V 694 Q 694 724 664 724 H 612"/>
+    <path d="M 412 724 H 360 Q 330 724 330 694 V 642"/>
+  </g>
+  </g>
+</svg>

@@ -295,7 +295,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context: context,
                       applicationName: 'OpenScanner',
                       applicationVersion: '1.0.0',
-                      applicationIcon: const Icon(Icons.document_scanner_outlined, size: 40),
+                      applicationIcon: const AppLogo(size: 48),
                       children: [Text(l10n.aboutText)],
                     ),
                   ),

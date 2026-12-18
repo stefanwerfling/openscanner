@@ -259,3 +259,23 @@ Future<T?> showActionSheet<T>(
 /// Hero tag connecting a document's thumbnail in the list with its first
 /// page in the document screen.
 String documentHeroTag(ScanDocument doc) => 'doc-${doc.id}';
+
+/// The app icon as a rounded square, as on the home screen.
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 48});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size / 3),
+      child: Image.asset(
+        'assets/icon/app_logo.png',
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
+      ),
+    );
+  }
+}

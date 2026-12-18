@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       applicationName: 'OpenScanner',
       applicationVersion: '1.0.0',
-      applicationIcon: const Icon(Icons.document_scanner_outlined, size: 40),
+      applicationIcon: const AppLogo(size: 48),
       children: [Text(context.l10n.aboutText)],
     );
   }
@@ -499,18 +499,7 @@ class _Header extends StatelessWidget {
           children: [
             Row(
               children: [
-                if (isFolder)
-                  const BackButton()
-                else
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(Icons.document_scanner_rounded, color: scheme.onPrimary),
-                  ),
+                if (isFolder) const BackButton() else const AppLogo(size: 48),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

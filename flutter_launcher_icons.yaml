@@ -1,0 +1,15 @@
+# Regenerate: dart run flutter_launcher_icons
+# Source artwork: assets/icon/*.svg (render with rsvg-convert, see README there)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: assets/icon/background.png
+  adaptive_icon_foreground: assets/icon/foreground.png
+  adaptive_icon_monochrome: assets/icon/monochrome.png
+  # The artwork already respects the safe zone, so no extra inset.
+  adaptive_icon_foreground_inset: 0
+  remove_alpha_ios: true
+  min_sdk_android: 21
+  linux:
+    generate: false

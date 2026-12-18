@@ -141,115 +141,160 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text(l10n.scannerSection, style: theme.textTheme.titleMedium),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.liveScanner),
-                  subtitle: Text(l10n.liveScannerSubtitle),
-                  value: _app!.liveScanner,
-                  onChanged: (v) async {
-                    _app!.liveScanner = v;
-                    await _app!.save();
-                    setState(() {});
-                  },
+                _SectionTitle(l10n.scannerSection),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: SwitchListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                    title: Text(l10n.liveScanner),
+                    subtitle: Text(l10n.liveScannerSubtitle),
+                    value: _app!.liveScanner,
+                    onChanged: (v) async {
+                      _app!.liveScanner = v;
+                      await _app!.save();
+                      setState(() {});
+                    },
+                  ),
                 ),
-                const Divider(height: 32),
-                Text(l10n.aiOcrSection, style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Text(l10n.aiOcrInfo, style: theme.textTheme.bodySmall),
-                const SizedBox(height: 16),
-                if (_hasKey)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.key),
-                    title: Text(l10n.apiKeyStored),
-                    subtitle: Text(l10n.apiKeyStoredSubtitle),
-                    trailing: TextButton(onPressed: _deleteKey, child: Text(l10n.delete)),
-                  )
-                else
-                  TextField(
-                    controller: _keyController,
-                    obscureText: _obscure,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: l10n.apiKey,
-                      hintText: 'sk-…',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        tooltip: _obscure ? l10n.show : l10n.hide,
-                        icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                      ),
+                _SectionTitle(l10n.aiOcrSection),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(l10n.aiOcrInfo, style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 16),
+                        if (_hasKey)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.key),
+                            title: Text(l10n.apiKeyStored),
+                            subtitle: Text(l10n.apiKeyStoredSubtitle),
+                            trailing: TextButton(onPressed: _deleteKey, child: Text(l10n.delete)),
+                          )
+                        else
+                          TextField(
+                            controller: _keyController,
+                            obscureText: _obscure,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            decoration: InputDecoration(
+                              labelText: l10n.apiKey,
+                              hintText: 'sk-…',
+                              suffixIcon: IconButton(
+                                tooltip: _obscure ? l10n.show : l10n.hide,
+                                icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () => setState(() => _obscure = !_obscure),
+                              ),
+                            ),
+                            onSubmitted: (_) => _saveKey(),
+                          ),
+                        if (!_hasKey) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton(onPressed: _saveKey, child: Text(l10n.saveKey)),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _modelController,
+                          decoration: InputDecoration(
+                            labelText: l10n.model,
+                            suffixIcon: IconButton(
+                              tooltip: l10n.loadModels,
+                              icon: const Icon(Icons.list),
+                              onPressed: _busy ? null : _pickModel,
+                            ),
+                          ),
+                          onChanged: (_) => _saveSettings(),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _urlController,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                            labelText: l10n.serverAddress,
+                            helperText: l10n.serverAddressHelper,
+                            suffixIcon: IconButton(
+                              tooltip: l10n.resetToOpenAi,
+                              icon: const Icon(Icons.restart_alt),
+                              onPressed: () {
+                                _urlController.text = AiSettings.defaultBaseUrl;
+                                _saveSettings();
+                              },
+                            ),
+                          ),
+                          onChanged: (_) => _saveSettings(),
+                        ),
+                        const SizedBox(height: 8),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(l10n.askBeforeSending),
+                          value: !s.consentGiven,
+                          onChanged: (v) async {
+                            s.consentGiven = !v;
+                            await AiOcrService.saveSettings(s);
+                            setState(() {});
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : _test,
+                          icon: _busy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.wifi_tethering),
+                          label: Text(l10n.testConnection),
+                        ),
+                      ],
                     ),
-                    onSubmitted: (_) => _saveKey(),
                   ),
-                if (!_hasKey) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton(onPressed: _saveKey, child: Text(l10n.saveKey)),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _modelController,
-                  decoration: InputDecoration(
-                    labelText: l10n.model,
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      tooltip: l10n.loadModels,
-                      icon: const Icon(Icons.list),
-                      onPressed: _busy ? null : _pickModel,
+                ),
+                _SectionTitle(l10n.aboutSection),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(l10n.aboutApp),
+                    subtitle: const Text('OpenScanner 1.0.0'),
+                    onTap: () => showAboutDialog(
+                      context: context,
+                      applicationName: 'OpenScanner',
+                      applicationVersion: '1.0.0',
+                      applicationIcon: const Icon(Icons.document_scanner_outlined, size: 40),
+                      children: [Text(l10n.aboutText)],
                     ),
                   ),
-                  onChanged: (_) => _saveSettings(),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _urlController,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.serverAddress,
-                    helperText: l10n.serverAddressHelper,
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      tooltip: l10n.resetToOpenAi,
-                      icon: const Icon(Icons.restart_alt),
-                      onPressed: () {
-                        _urlController.text = AiSettings.defaultBaseUrl;
-                        _saveSettings();
-                      },
-                    ),
-                  ),
-                  onChanged: (_) => _saveSettings(),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.askBeforeSending),
-                  value: !s.consentGiven,
-                  onChanged: (v) async {
-                    s.consentGiven = !v;
-                    await AiOcrService.saveSettings(s);
-                    setState(() {});
-                  },
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _test,
-                  icon: _busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.wifi_tethering),
-                  label: Text(l10n.testConnection),
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

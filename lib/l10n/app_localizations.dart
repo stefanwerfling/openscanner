@@ -213,12 +213,6 @@ abstract class AppLocalizations {
   /// **'Name or recognized text'**
   String get searchHint;
 
-  /// No description provided for @sortAndMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Sort and more'**
-  String get sortAndMore;
-
   /// No description provided for @sortNewest.
   ///
   /// In en, this message translates to:
@@ -434,12 +428,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No pages. Add some using the bar below.'**
   String get noPagesHint;
-
-  /// No description provided for @pagesReorderHint.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 page} other{{count} pages}} · Long-press and drag to reorder'**
-  String pagesReorderHint(int count);
 
   /// No description provided for @textAction.
   ///
@@ -1244,6 +1232,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Size'**
   String get size;
+
+  /// No description provided for @todayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {time}'**
+  String todayAt(String time);
+
+  /// No description provided for @yesterdayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday, {time}'**
+  String yesterdayAt(String time);
+
+  /// No description provided for @pageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String pageCount(int count);
+
+  /// No description provided for @foldersSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get foldersSection;
+
+  /// No description provided for @documentsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get documentsSection;
+
+  /// No description provided for @sort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get sort;
+
+  /// No description provided for @more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
+
+  /// No description provided for @reorderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press and drag to reorder'**
+  String get reorderHint;
+
+  /// No description provided for @shareSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share “{name}”'**
+  String shareSheetTitle(String name);
+
+  /// No description provided for @aboutSection.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutSection;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

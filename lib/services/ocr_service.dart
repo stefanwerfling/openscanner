@@ -22,7 +22,10 @@ class OcrInput {
 /// lighting normalized, lines removed). The variant with the highest score
 /// of character count × confidence wins.
 class OcrService {
-  static bool get isSupported => Platform.isAndroid || Platform.isIOS;
+  static bool get isSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Recognizes the text of each page. [onProgress] reports finished and
   /// total recognition passes.

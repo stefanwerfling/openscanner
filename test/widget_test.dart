@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:openscanner/l10n/l10n.dart';
@@ -19,6 +20,7 @@ import 'package:openscanner/services/ocr_service.dart';
 import 'package:openscanner/services/page_detector.dart';
 import 'package:openscanner/services/pdf_encryption.dart';
 import 'package:openscanner/services/steady_tracker.dart';
+import 'package:openscanner/widgets/common.dart';
 import 'package:path/path.dart' as p;
 
 /// Simulated document photo: paper with a brightness gradient (shadow)
@@ -50,6 +52,46 @@ void main() {
       OcrService.joinPages(['a', 'b'], de.pageHeader),
       '--- Seite 1 ---\na\n\n--- Seite 2 ---\nb',
     );
+  });
+
+  testWidgets('relative dates in English and German', (tester) async {
+    final now = DateTime(2026, 12, 18, 15);
+    final dates = {
+      'today': DateTime(2026, 12, 18, 11, 30),
+      'yesterday': DateTime(2026, 12, 17, 9, 5),
+      'older': DateTime(2026, 3, 2, 8),
+    };
+    Future<Map<String, String>> format(String lang) async {
+      late Map<String, String> out;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(lang),
+          supportedLocales: const [Locale('en'), Locale('de')],
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Builder(
+            builder: (context) {
+              out = dates.map((k, v) => MapEntry(k, formatDate(context, v, now: now)));
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return out;
+    }
+
+    final de = await format('de');
+    expect(de['today'], 'Heute, 11:30');
+    expect(de['yesterday'], 'Gestern, 09:05');
+    expect(de['older'], '2. März 2026');
+    final en = await format('en');
+    expect(en['today'], matches(RegExp(r'^Today, 11:30\sAM$')));
+    expect(en['yesterday'], matches(RegExp(r'^Yesterday, 9:05\sAM$')));
+    expect(en['older'], 'Mar 2, 2026');
   });
 
   test('document model survives a JSON round trip', () {

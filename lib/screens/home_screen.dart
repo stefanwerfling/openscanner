@@ -25,7 +25,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _store = DocumentStore.instance;
   final _searchController = TextEditingController();
-  bool _searching = false;
   _Sort _sort = _Sort.newest;
 
   @override
@@ -86,6 +85,21 @@ class _HomeScreenState extends State<HomeScreen> {
     if (doc != null && mounted) await _open(doc);
   }
 
+  Future<void> _showCreateOptions() async {
+    final l10n = context.l10n;
+    final choice = await showActionSheet<String>(
+      context,
+      actions: [
+        if (ScanService.cameraSupported)
+          SheetAction('idcard', Icons.badge_outlined, l10n.scanIdCard),
+        SheetAction('import', Icons.photo_library_outlined, l10n.importImages),
+      ],
+    );
+    if (!mounted) return;
+    if (choice == 'idcard') await _createIdCard();
+    if (choice == 'import') await _create(ScanSource.gallery);
+  }
+
   Future<void> _rename(ScanDocument doc) async {
     final name = await promptText(context, title: context.l10n.rename, initial: doc.name);
     if (name != null) await _store.rename(doc, name);
@@ -98,6 +112,31 @@ class _HomeScreenState extends State<HomeScreen> {
       message: context.l10n.deleteDocumentMessage(doc.name),
     );
     if (ok) await _store.deleteDocument(doc);
+  }
+
+  Future<void> _documentActions(ScanDocument doc) async {
+    final l10n = context.l10n;
+    final choice = await showActionSheet<String>(
+      context,
+      title: doc.name,
+      actions: [
+        SheetAction('share', Icons.share_outlined, l10n.share),
+        SheetAction('rename', Icons.edit_outlined, l10n.rename),
+        SheetAction('move', Icons.drive_file_move_outlined, l10n.move),
+        SheetAction('delete', Icons.delete_outline, l10n.delete, destructive: true),
+      ],
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'share':
+        await showExportSheet(context, doc);
+      case 'rename':
+        await _rename(doc);
+      case 'move':
+        await _move(doc);
+      case 'delete':
+        await _delete(doc);
+    }
   }
 
   Future<String?> _promptFolderName() async {
@@ -132,38 +171,34 @@ class _HomeScreenState extends State<HomeScreen> {
     if (inside && mounted) Navigator.pop(context);
   }
 
+  Future<void> _folderActions(ScanFolder folder) async {
+    final l10n = context.l10n;
+    final choice = await showActionSheet<String>(
+      context,
+      title: folder.name,
+      actions: [
+        SheetAction('rename', Icons.edit_outlined, l10n.rename),
+        SheetAction('delete', Icons.delete_outline, l10n.delete, destructive: true),
+      ],
+    );
+    if (!mounted) return;
+    if (choice == 'rename') await _renameFolder(folder);
+    if (choice == 'delete') await _deleteFolder(folder);
+  }
+
   Future<void> _move(ScanDocument doc) async {
     const root = '__root__';
     const create = '__new__';
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(title: Text(ctx.l10n.moveTo)),
-            ListTile(
-              leading: const Icon(Icons.home_outlined),
-              title: Text(ctx.l10n.topLevel),
-              selected: doc.folderId == null,
-              onTap: () => Navigator.pop(ctx, root),
-            ),
-            for (final f in _store.folders)
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(f.name),
-                selected: doc.folderId == f.id,
-                onTap: () => Navigator.pop(ctx, f.id),
-              ),
-            ListTile(
-              leading: const Icon(Icons.create_new_folder_outlined),
-              title: Text(ctx.l10n.newFolderEllipsis),
-              onTap: () => Navigator.pop(ctx, create),
-            ),
-          ],
-        ),
-      ),
+    final l10n = context.l10n;
+    final choice = await showActionSheet<String>(
+      context,
+      title: l10n.moveTo,
+      actions: [
+        SheetAction(root, Icons.home_outlined, l10n.topLevel, selected: doc.folderId == null),
+        for (final f in _store.folders)
+          SheetAction(f.id, Icons.folder_outlined, f.name, selected: doc.folderId == f.id),
+        SheetAction(create, Icons.create_new_folder_outlined, l10n.newFolderEllipsis),
+      ],
     );
     if (choice == null || !mounted) return;
     if (choice == root) {
@@ -188,182 +223,338 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _moreMenu() {
+    final l10n = context.l10n;
+    return PopupMenuButton<String>(
+      tooltip: l10n.more,
+      onSelected: (v) {
+        final folder = _store.folderById(widget.folderId);
+        switch (v) {
+          case 'newFolder':
+            _newFolder();
+          case 'renameFolder':
+            if (folder != null) _renameFolder(folder);
+          case 'deleteFolder':
+            if (folder != null) _deleteFolder(folder);
+          case 'settings':
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+            );
+          case 'about':
+            _showAbout();
+        }
+      },
+      itemBuilder: (_) => [
+        if (widget.folderId == null)
+          PopupMenuItem(value: 'newFolder', child: Text(l10n.newFolder))
+        else ...[
+          PopupMenuItem(value: 'renameFolder', child: Text(l10n.renameFolder)),
+          PopupMenuItem(value: 'deleteFolder', child: Text(l10n.deleteFolder)),
+        ],
+        PopupMenuItem(value: 'settings', child: Text(l10n.settings)),
+        PopupMenuItem(value: 'about', child: Text(l10n.aboutApp)),
+      ],
+    );
+  }
+
+  Widget _sortMenu() {
+    final l10n = context.l10n;
+    final labels = {
+      _Sort.newest: l10n.sortNewest,
+      _Sort.oldest: l10n.sortOldest,
+      _Sort.name: l10n.sortByName,
+    };
+    return PopupMenuButton<_Sort>(
+      tooltip: l10n.sort,
+      onSelected: (v) => setState(() => _sort = v),
+      itemBuilder: (_) => [
+        for (final e in labels.entries)
+          CheckedPopupMenuItem(value: e.key, checked: _sort == e.key, child: Text(e.value)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              labels[_sort]!,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.swap_vert, size: 18, color: Theme.of(context).colorScheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _store,
+      builder: (context, _) => Scaffold(
+        body: _body(context),
+        // The empty state has its own buttons.
+        floatingActionButton:
+            widget.folderId == null && _store.documents.isEmpty && _store.folders.isEmpty
+            ? null
+            : _fab(context),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
-        title: _searching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: InputDecoration(hintText: l10n.searchHint, border: InputBorder.none),
-                onChanged: (_) => setState(() {}),
-              )
-            : ListenableBuilder(
-                listenable: _store,
-                builder: (_, _) => Text(_store.folderById(widget.folderId)?.name ?? 'OpenScanner'),
-              ),
-        actions: [
-          IconButton(
-            tooltip: _searching ? l10n.closeSearch : l10n.search,
-            icon: Icon(_searching ? Icons.close : Icons.search),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              if (!_searching) _searchController.clear();
-            }),
-          ),
-          PopupMenuButton<Object>(
-            tooltip: l10n.sortAndMore,
-            onSelected: (v) {
-              if (v is _Sort) {
-                setState(() => _sort = v);
-              } else if (v == 'settings') {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-                );
-              } else if (v == 'about') {
-                _showAbout();
-              } else if (v == 'newFolder') {
-                _newFolder();
-              } else if (v == 'renameFolder' || v == 'deleteFolder') {
-                final folder = _store.folderById(widget.folderId);
-                if (folder == null) return;
-                v == 'renameFolder' ? _renameFolder(folder) : _deleteFolder(folder);
-              }
-            },
-            itemBuilder: (_) => [
-              CheckedPopupMenuItem(
-                value: _Sort.newest,
-                checked: _sort == _Sort.newest,
-                child: Text(l10n.sortNewest),
-              ),
-              CheckedPopupMenuItem(
-                value: _Sort.oldest,
-                checked: _sort == _Sort.oldest,
-                child: Text(l10n.sortOldest),
-              ),
-              CheckedPopupMenuItem(
-                value: _Sort.name,
-                checked: _sort == _Sort.name,
-                child: Text(l10n.sortByName),
-              ),
-              const PopupMenuDivider(),
-              if (widget.folderId == null)
-                PopupMenuItem(value: 'newFolder', child: Text(l10n.newFolder))
-              else ...[
-                PopupMenuItem(value: 'renameFolder', child: Text(l10n.renameFolder)),
-                PopupMenuItem(value: 'deleteFolder', child: Text(l10n.deleteFolder)),
+    final folders = _visibleFolders();
+    final docs = _visibleDocuments();
+    final searching = _query.isNotEmpty;
+    return CustomScrollView(
+      slivers: [
+        SliverAppBar(
+          floating: true,
+          snap: true,
+          title: widget.folderId == null
+              ? Text(
+                  'OpenScanner',
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                )
+              : Text(_store.folderById(widget.folderId)?.name ?? ''),
+          actions: [_moreMenu()],
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SearchBar(
+              controller: _searchController,
+              hintText: l10n.searchHint,
+              leading: const Icon(Icons.search),
+              trailing: [
+                if (searching)
+                  IconButton(
+                    tooltip: l10n.closeSearch,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(_searchController.clear),
+                  ),
               ],
-              PopupMenuItem(value: 'settings', child: Text(l10n.settings)),
-              PopupMenuItem(value: 'about', child: Text(l10n.aboutApp)),
-            ],
+              onChanged: (_) => setState(() {}),
+            ),
           ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) {
-          final folders = _visibleFolders();
-          final docs = _visibleDocuments();
-          if (_query.isNotEmpty && folders.isEmpty && docs.isEmpty) {
-            return Center(child: Text(l10n.noMatchingDocuments));
-          }
-          if (folders.isEmpty && docs.isEmpty) {
-            return widget.folderId == null
-                ? const _EmptyState()
-                : Center(child: Text(l10n.folderEmpty));
-          }
-          return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 200,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.62,
+        ),
+        if (folders.isEmpty && docs.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: searching
+                ? _Message(icon: Icons.search_off, text: l10n.noMatchingDocuments)
+                : widget.folderId == null
+                ? _EmptyState(
+                    onScan: () => _create(ScanSource.camera),
+                    onImport: () => _create(ScanSource.gallery),
+                  )
+                : _Message(icon: Icons.folder_open_outlined, text: l10n.folderEmpty),
+          )
+        else ...[
+          if (folders.isNotEmpty) ...[
+            SliverToBoxAdapter(child: _SectionHeader(l10n.foldersSection)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 64,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: folders.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (_, i) {
+                    final f = folders[i];
+                    return _FolderChip(
+                      key: ValueKey(f.id),
+                      folder: f,
+                      count: _store.documentsIn(f.id).length,
+                      onOpen: () => _openFolder(f),
+                      onMore: () => _folderActions(f),
+                    );
+                  },
+                ),
+              ),
             ),
-            itemCount: folders.length + docs.length,
-            itemBuilder: (context, i) {
-              if (i < folders.length) {
-                final f = folders[i];
-                return _FolderCard(
-                  key: ValueKey(f.id),
-                  folder: f,
-                  count: _store.documentsIn(f.id).length,
-                  onOpen: () => _openFolder(f),
-                  onRename: () => _renameFolder(f),
-                  onDelete: () => _deleteFolder(f),
-                );
-              }
-              final d = docs[i - folders.length];
-              return _DocumentCard(
-                key: ValueKey(d.id),
-                document: d,
-                onOpen: () => _open(d),
-                onRename: () => _rename(d),
-                onMove: () => _move(d),
-                onShare: () => showExportSheet(context, d),
-                onDelete: () => _delete(d),
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (ScanService.cameraSupported) ...[
-            FloatingActionButton.small(
-              heroTag: 'idcard',
-              tooltip: l10n.scanIdCard,
-              onPressed: _createIdCard,
-              child: const Icon(Icons.badge_outlined),
-            ),
-            const SizedBox(height: 12),
           ],
-          FloatingActionButton.small(
-            heroTag: 'import',
-            tooltip: l10n.importImages,
-            onPressed: () => _create(ScanSource.gallery),
-            child: const Icon(Icons.photo_library_outlined),
-          ),
-          const SizedBox(height: 12),
-          if (ScanService.cameraSupported)
-            FloatingActionButton.extended(
-              heroTag: 'scan',
-              onPressed: () => _create(ScanSource.camera),
-              icon: const Icon(Icons.document_scanner_outlined),
-              label: Text(l10n.scan),
+          if (docs.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: _SectionHeader(
+                '${l10n.documentsSection} · ${docs.length}',
+                trailing: _sortMenu(),
+              ),
             ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 200,
+                  mainAxisSpacing: 18,
+                  crossAxisSpacing: 14,
+                  childAspectRatio: 0.6,
+                ),
+                delegate: SliverChildBuilderDelegate(childCount: docs.length, (_, i) {
+                  final d = docs[i];
+                  return _DocumentCard(
+                    key: ValueKey(d.id),
+                    document: d,
+                    onOpen: () => _open(d),
+                    onMore: () => _documentActions(d),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _fab(BuildContext context) {
+    final l10n = context.l10n;
+    return ScanService.cameraSupported
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FloatingActionButton.small(
+                heroTag: 'more',
+                tooltip: l10n.more,
+                elevation: 1,
+                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                onPressed: _showCreateOptions,
+                child: const Icon(Icons.add),
+              ),
+              const SizedBox(height: 14),
+              FloatingActionButton.extended(
+                heroTag: 'scan',
+                onPressed: () => _create(ScanSource.camera),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: Text(l10n.scan),
+              ),
+            ],
+          )
+        : FloatingActionButton.extended(
+            heroTag: 'import',
+            onPressed: () => _create(ScanSource.gallery),
+            icon: const Icon(Icons.photo_library_outlined),
+            label: Text(l10n.importAction),
+          );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title, {this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 14, trailing == null ? 20 : 8, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ?trailing,
         ],
       ),
     );
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+class _Message extends StatelessWidget {
+  const _Message({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l10n = context.l10n;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.document_scanner_outlined, size: 72, color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(l10n.noDocumentsYet, style: theme.textTheme.titleLarge),
+            Icon(icon, size: 48, color: theme.colorScheme.outline),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.onScan, required this.onImport});
+
+  final VoidCallback onScan;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = context.l10n;
+    final camera = ScanService.cameraSupported;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 32, 32, 120),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
+              child: Icon(
+                Icons.document_scanner_outlined,
+                size: 56,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(l10n.noDocumentsYet, style: theme.textTheme.headlineSmall),
             const SizedBox(height: 8),
             Text(
-              ScanService.cameraSupported ? l10n.emptyHintCamera : l10n.emptyHintImport,
+              camera ? l10n.emptyHintCamera : l10n.emptyHintImport,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
+              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                if (camera)
+                  FilledButton.icon(
+                    onPressed: onScan,
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: Text(l10n.scan),
+                  ),
+                FilledButton.tonalIcon(
+                  onPressed: onImport,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(l10n.importImages),
+                ),
+              ],
             ),
           ],
         ),
@@ -377,91 +568,118 @@ class _DocumentCard extends StatelessWidget {
     super.key,
     required this.document,
     required this.onOpen,
-    required this.onRename,
-    required this.onMove,
-    required this.onShare,
-    required this.onDelete,
+    required this.onMore,
   });
 
   final ScanDocument document;
   final VoidCallback onOpen;
-  final VoidCallback onRename;
-  final VoidCallback onMove;
-  final VoidCallback onShare;
-  final VoidCallback onDelete;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final store = DocumentStore.instance;
     final first = document.pages.isEmpty ? null : store.pageFile(document, document.pages.first);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onOpen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  PageThumbnail(file: first),
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(10),
+    final count = document.pages.length;
+    return InkWell(
+      onTap: onOpen,
+      onLongPress: onMore,
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PageThumbnail(file: first, alignment: Alignment.topCenter),
+                    if (count > 1)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: _Pill(icon: Icons.layers_outlined, text: '$count'),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        child: Text(
-                          '${document.pages.length}',
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          document.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        Text(
-                          formatDate(context, document.updatedAt),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<VoidCallback>(
-                    tooltip: context.l10n.actions,
-                    onSelected: (action) => action(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: onRename, child: Text(context.l10n.rename)),
-                      PopupMenuItem(value: onMove, child: Text(context.l10n.move)),
-                      PopupMenuItem(value: onShare, child: Text(context.l10n.share)),
-                      PopupMenuItem(value: onDelete, child: Text(context.l10n.delete)),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        document.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        formatDate(context, document.updatedAt),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 20,
+                    tooltip: context.l10n.actions,
+                    onPressed: onMore,
+                    icon: const Icon(Icons.more_vert),
+                  ),
+                ),
+              ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small translucent label on top of a thumbnail.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: Colors.white),
+            const SizedBox(width: 3),
+            Text(text, style: const TextStyle(color: Colors.white, fontSize: 12)),
           ],
         ),
       ),
@@ -469,73 +687,69 @@ class _DocumentCard extends StatelessWidget {
   }
 }
 
-class _FolderCard extends StatelessWidget {
-  const _FolderCard({
+class _FolderChip extends StatelessWidget {
+  const _FolderChip({
     super.key,
     required this.folder,
     required this.count,
     required this.onOpen,
-    required this.onRename,
-    required this.onDelete,
+    required this.onMore,
   });
 
   final ScanFolder folder;
   final int count;
   final VoidCallback onOpen;
-  final VoidCallback onRename;
-  final VoidCallback onDelete;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Card(
+      color: scheme.surfaceContainer,
       clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         onTap: onOpen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ColoredBox(
-                color: theme.colorScheme.secondaryContainer,
-                child: Icon(
-                  Icons.folder_rounded,
-                  size: 72,
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          folder.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        Text(context.l10n.documentCount(count), style: theme.textTheme.bodySmall),
-                      ],
-                    ),
+        onLongPress: onMore,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 150, maxWidth: 220),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  PopupMenuButton<VoidCallback>(
-                    tooltip: context.l10n.actions,
-                    onSelected: (action) => action(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: onRename, child: Text(context.l10n.rename)),
-                      PopupMenuItem(value: onDelete, child: Text(context.l10n.delete)),
+                  child: Icon(Icons.folder_rounded, color: scheme.onSecondaryContainer),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        folder.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        context.l10n.documentCount(count),
+                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

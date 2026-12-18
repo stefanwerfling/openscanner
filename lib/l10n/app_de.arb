@@ -1,6 +1,5 @@
 {
   "@@locale": "de",
-
   "cancel": "Abbrechen",
   "ok": "OK",
   "delete": "Löschen",
@@ -16,13 +15,11 @@
   "actions": "Aktionen",
   "settings": "Einstellungen",
   "errorWithDetails": "Fehler: {error}",
-
   "aboutApp": "Über OpenScanner",
   "aboutText": "Dokumente scannen, verbessern, als PDF teilen und Text erkennen.\n\nOhne Werbung, ohne Konto, ohne Cloud. Alle Daten bleiben auf deinem Gerät.",
   "search": "Suchen",
   "closeSearch": "Suche schließen",
   "searchHint": "Name oder erkannter Text",
-  "sortAndMore": "Sortieren und mehr",
   "sortNewest": "Neueste zuerst",
   "sortOldest": "Älteste zuerst",
   "sortByName": "Nach Name",
@@ -36,11 +33,9 @@
   "importImages": "Bilder importieren",
   "importAction": "Importieren",
   "documentCount": "{count, plural, =1{1 Dokument} other{{count} Dokumente}}",
-
   "deleteDocument": "Dokument löschen",
   "deleteDocumentTitle": "Dokument löschen?",
   "deleteDocumentMessage": "„{name}“ wird mit allen Seiten endgültig gelöscht.",
-
   "newFolder": "Neuer Ordner",
   "newFolderEllipsis": "Neuer Ordner …",
   "renameFolder": "Ordner umbenennen",
@@ -49,7 +44,6 @@
   "deleteFolderMessage": "Der Ordner „{name}“ wird gelöscht. Die enthaltenen Dokumente bleiben erhalten und wandern auf die Hauptebene.",
   "moveTo": "Verschieben nach",
   "topLevel": "Hauptebene",
-
   "scannerStartFailed": "Scanner konnte nicht gestartet werden: {error}",
   "imagesFailed": "{count, plural, =1{1 Bild konnte nicht gelesen werden.} other{{count} Bilder konnten nicht gelesen werden.}}",
   "processingPages": "Seiten werden verarbeitet …",
@@ -59,18 +53,14 @@
   "creatingIdCardPage": "Ausweisseite wird erstellt …",
   "idCardDocumentName": "Ausweis {date}",
   "idCardBackMissing": "Nur eine Seite gescannt – Rückseite fehlt.",
-
   "filterAllPages": "Filter für alle Seiten",
   "applyingFilter": "Filter wird angewendet …",
   "noPagesHint": "Keine Seiten. Füge über die Leiste unten welche hinzu.",
-  "pagesReorderHint": "{count, plural, =1{1 Seite} other{{count} Seiten}} · Lange drücken und ziehen zum Sortieren",
   "textAction": "Text",
-
   "filterOriginal": "Original",
   "filterEnhanced": "Verbessert",
   "filterGrayscale": "Graustufen",
   "filterBlackWhite": "Schwarzweiß",
-
   "documentHasNoPages": "Das Dokument enthält keine Seiten.",
   "shareAsPdf": "Als PDF teilen",
   "pagesInOneFile": "{count, plural, =1{1 Seite in einer Datei} other{{count} Seiten in einer Datei}}",
@@ -91,7 +81,6 @@
   "repeatPassword": "Wiederholen",
   "searchableWithText": "Durchsuchbar (mit erkanntem Text)",
   "createPdf": "Erstellen",
-
   "apiKeySaved": "API-Schlüssel sicher gespeichert.",
   "deleteApiKeyTitle": "API-Schlüssel löschen?",
   "deleteApiKeyMessage": "Die KI-Texterkennung ist danach nicht mehr nutzbar, bis du einen neuen Schlüssel einträgst.",
@@ -114,7 +103,6 @@
   "askBeforeSending": "Vor dem Senden nachfragen",
   "testConnection": "Verbindung testen",
   "searchModel": "Modell suchen",
-
   "apiKeyMissingTitle": "API-Schlüssel fehlt",
   "apiKeyMissingMessage": "Für die KI-Erkennung wird ein OpenAI-API-Schlüssel benötigt. Jetzt in den Einstellungen eintragen?",
   "sendPagesTitle": "Seiten senden?",
@@ -135,7 +123,6 @@
   "recognizeWithAi": "Mit KI erkennen",
   "noTextFound": "Kein Text gefunden.",
   "pageHeader": "--- Seite {page} ---",
-
   "aiNoConnection": "Keine Verbindung zum Server.",
   "aiConnectionError": "Verbindungsfehler: {details}",
   "aiEmptyResponse": "Leere Antwort vom Server.",
@@ -146,13 +133,11 @@
   "aiRateLimited": "Rate-Limit erreicht oder Guthaben aufgebraucht.",
   "aiServerError": "Der Server hat einen Fehler gemeldet ({status}).",
   "aiRequestFailed": "Anfrage fehlgeschlagen ({status}).",
-
   "previewFailed": "Vorschau fehlgeschlagen: {error}",
   "savingPage": "Seite wird gespeichert …",
   "editPage": "Seite bearbeiten",
   "rotateLeft": "Nach links drehen",
   "rotateRight": "Nach rechts drehen",
-
   "insertSignature": "Unterschrift einfügen",
   "deleteSignature": "Unterschrift löschen",
   "newSignature": "Neue Unterschrift",
@@ -166,7 +151,6 @@
   "sign": "Unterschreiben",
   "recognizeTextAction": "Text erkennen",
   "sharePage": "Seite teilen",
-
   "noCameraFound": "Keine Kamera gefunden.",
   "cameraAccessDenied": "Kein Zugriff auf die Kamera. Bitte in den Systemeinstellungen erlauben.",
   "cameraError": "Kamera-Fehler: {error}",
@@ -193,12 +177,10 @@
   "liveScanHint": "Blatt auf dunklen Untergrund legen oder davor halten.\nDie Aufnahme erfolgt automatisch.",
   "autoCapture": "Auto",
   "doneWithCount": "Fertig ({count})",
-
   "imageLoadFailed": "Bild konnte nicht geladen werden: {error}",
   "cropTooSmall": "Der Ausschnitt ist zu klein.",
   "croppingPage": "Seite wird zugeschnitten …",
   "wholeImage": "Ganzes Bild",
-
   "signFirst": "Bitte zuerst unterschreiben.",
   "undo": "Rückgängig",
   "clear": "Leeren",
@@ -207,5 +189,15 @@
   "insertingSignature": "Unterschrift wird eingefügt …",
   "placeSignature": "Unterschrift platzieren",
   "insert": "Einfügen",
-  "size": "Größe"
+  "size": "Größe",
+  "todayAt": "Heute, {time}",
+  "yesterdayAt": "Gestern, {time}",
+  "pageCount": "{count, plural, =1{1 Seite} other{{count} Seiten}}",
+  "foldersSection": "Ordner",
+  "documentsSection": "Dokumente",
+  "sort": "Sortieren",
+  "more": "Mehr",
+  "reorderHint": "Lange drücken und ziehen zum Sortieren",
+  "shareSheetTitle": "„{name}“ teilen",
+  "aboutSection": "Info"
 }

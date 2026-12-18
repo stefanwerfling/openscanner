@@ -73,9 +73,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get searchHint => 'Name oder erkannter Text';
 
   @override
-  String get sortAndMore => 'Sortieren und mehr';
-
-  @override
   String get sortNewest => 'Neueste zuerst';
 
   @override
@@ -207,17 +204,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get noPagesHint => 'Keine Seiten. Füge über die Leiste unten welche hinzu.';
-
-  @override
-  String pagesReorderHint(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Seiten',
-      one: '1 Seite',
-    );
-    return '$_temp0 · Lange drücken und ziehen zum Sortieren';
-  }
 
   @override
   String get textAction => 'Text';
@@ -696,4 +682,48 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get size => 'Größe';
+
+  @override
+  String todayAt(String time) {
+    return 'Heute, $time';
+  }
+
+  @override
+  String yesterdayAt(String time) {
+    return 'Gestern, $time';
+  }
+
+  @override
+  String pageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Seiten',
+      one: '1 Seite',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foldersSection => 'Ordner';
+
+  @override
+  String get documentsSection => 'Dokumente';
+
+  @override
+  String get sort => 'Sortieren';
+
+  @override
+  String get more => 'Mehr';
+
+  @override
+  String get reorderHint => 'Lange drücken und ziehen zum Sortieren';
+
+  @override
+  String shareSheetTitle(String name) {
+    return '„$name“ teilen';
+  }
+
+  @override
+  String get aboutSection => 'Info';
 }

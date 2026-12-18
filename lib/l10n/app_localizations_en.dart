@@ -73,9 +73,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHint => 'Name or recognized text';
 
   @override
-  String get sortAndMore => 'Sort and more';
-
-  @override
   String get sortNewest => 'Newest first';
 
   @override
@@ -207,17 +204,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noPagesHint => 'No pages. Add some using the bar below.';
-
-  @override
-  String pagesReorderHint(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pages',
-      one: '1 page',
-    );
-    return '$_temp0 · Long-press and drag to reorder';
-  }
 
   @override
   String get textAction => 'Text';
@@ -696,4 +682,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get size => 'Size';
+
+  @override
+  String todayAt(String time) {
+    return 'Today, $time';
+  }
+
+  @override
+  String yesterdayAt(String time) {
+    return 'Yesterday, $time';
+  }
+
+  @override
+  String pageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foldersSection => 'Folders';
+
+  @override
+  String get documentsSection => 'Documents';
+
+  @override
+  String get sort => 'Sort';
+
+  @override
+  String get more => 'More';
+
+  @override
+  String get reorderHint => 'Long-press and drag to reorder';
+
+  @override
+  String shareSheetTitle(String name) {
+    return 'Share “$name”';
+  }
+
+  @override
+  String get aboutSection => 'About';
 }

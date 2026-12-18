@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// Access to the camera scanner and image import.
@@ -9,7 +8,10 @@ import 'package:image_picker/image_picker.dart';
 /// detection and cropping. On desktop systems only image import is
 /// available.
 class ScanService {
-  static bool get cameraSupported => Platform.isAndroid || Platform.isIOS;
+  static bool get cameraSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Starts the camera scanner. Returns an empty list if cancelled.
   static Future<List<String>> scanWithCamera({int maxPages = 100}) async {

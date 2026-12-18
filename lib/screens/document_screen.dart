@@ -60,29 +60,41 @@ class DocumentScreen extends StatelessWidget {
       builder: (context, _) {
         final pages = document.pages;
         final l10n = context.l10n;
+        final theme = Theme.of(context);
+        final muted = theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        );
         return Scaffold(
           appBar: AppBar(
-            title: GestureDetector(
+            title: InkWell(
+              borderRadius: BorderRadius.circular(8),
               onTap: () => _rename(context),
-              child: Text(document.name, overflow: TextOverflow.ellipsis),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(document.name, overflow: TextOverflow.ellipsis),
+                  Text(
+                    '${l10n.pageCount(pages.length)} · ${formatDate(context, document.updatedAt)}',
+                    style: muted,
+                  ),
+                ],
+              ),
             ),
             actions: [
-              IconButton(
-                tooltip: l10n.rename,
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _rename(context),
-              ),
               IconButton(
                 tooltip: l10n.share,
                 icon: const Icon(Icons.share_outlined),
                 onPressed: () => showExportSheet(context, document),
               ),
               PopupMenuButton<String>(
+                tooltip: l10n.more,
                 onSelected: (v) {
+                  if (v == 'rename') _rename(context);
                   if (v == 'delete') _delete(context);
                   if (v == 'filter') _applyFilterToAll(context);
                 },
                 itemBuilder: (_) => [
+                  PopupMenuItem(value: 'rename', child: Text(l10n.rename)),
                   PopupMenuItem(value: 'filter', child: Text(l10n.filterAllPages)),
                   PopupMenuItem(value: 'delete', child: Text(l10n.deleteDocument)),
                 ],
@@ -90,49 +102,59 @@ class DocumentScreen extends StatelessWidget {
             ],
           ),
           body: pages.isEmpty
-              ? Center(child: Text(l10n.noPagesHint))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(l10n.noPagesHint, textAlign: TextAlign.center),
+                  ),
+                )
               : Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Text(
-                        l10n.pagesReorderHint(pages.length),
-                        style: Theme.of(context).textTheme.bodySmall,
+                    if (pages.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.drag_indicator,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(l10n.reorderHint, style: muted)),
+                          ],
+                        ),
                       ),
-                    ),
                     Expanded(
                       child: _PageGrid(document: document, onOpen: (i) => _openPage(context, i)),
                     ),
                   ],
                 ),
-          bottomNavigationBar: BottomAppBar(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                if (ScanService.cameraSupported)
-                  _BarAction(
-                    icon: Icons.add_a_photo_outlined,
-                    label: l10n.scan,
-                    onTap: () => addPagesTo(context, document, ScanSource.camera),
-                  ),
-                _BarAction(
-                  icon: Icons.photo_library_outlined,
-                  label: l10n.importAction,
-                  onTap: () => addPagesTo(context, document, ScanSource.gallery),
-                ),
-                if (OcrService.isSupported)
-                  _BarAction(
-                    icon: Icons.text_snippet_outlined,
-                    label: l10n.textAction,
-                    onTap: () => _ocr(context),
-                  ),
-                _BarAction(
-                  icon: Icons.picture_as_pdf_outlined,
-                  label: l10n.share,
-                  onTap: () => showExportSheet(context, document),
-                ),
-              ],
+          bottomNavigationBar: _BottomBar(
+            share: FilledButton.icon(
+              onPressed: () => showExportSheet(context, document),
+              icon: const Icon(Icons.share_outlined),
+              label: Text(l10n.share),
             ),
+            children: [
+              if (ScanService.cameraSupported)
+                _BarAction(
+                  icon: Icons.add_a_photo_outlined,
+                  label: l10n.scan,
+                  onTap: () => addPagesTo(context, document, ScanSource.camera),
+                ),
+              _BarAction(
+                icon: Icons.photo_library_outlined,
+                label: l10n.importAction,
+                onTap: () => addPagesTo(context, document, ScanSource.gallery),
+              ),
+              if (OcrService.isSupported)
+                _BarAction(
+                  icon: Icons.text_snippet_outlined,
+                  label: l10n.textAction,
+                  onTap: () => _ocr(context),
+                ),
+            ],
           ),
         );
       },
@@ -162,6 +184,29 @@ class DocumentScreen extends StatelessWidget {
   }
 }
 
+/// Bottom bar with secondary actions on the left and the share button on
+/// the right.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.children, required this.share});
+
+  final List<Widget> children;
+  final Widget share;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+          child: Row(children: [...children, const Spacer(), share]),
+        ),
+      ),
+    );
+  }
+}
+
 class _BarAction extends StatelessWidget {
   const _BarAction({required this.icon, required this.label, required this.onTap});
 
@@ -171,16 +216,25 @@ class _BarAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon),
-            const SizedBox(height: 2),
+            Container(
+              width: 48,
+              height: 32,
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, size: 20, color: scheme.onSecondaryContainer),
+            ),
+            const SizedBox(height: 4),
             Text(label, style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
@@ -262,32 +316,43 @@ class _PageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: highlight ? scheme.primary : scheme.outlineVariant,
-          width: highlight ? 3 : 1,
-        ),
+        borderRadius: BorderRadius.circular(16),
+        side: highlight ? BorderSide(color: scheme.primary, width: 3) : BorderSide.none,
       ),
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: PageThumbnail(file: file, fit: BoxFit.contain),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                '$number',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: PageThumbnail(file: file, fit: BoxFit.contain),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Center(
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$number',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSecondaryContainer),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

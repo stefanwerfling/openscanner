@@ -19,41 +19,37 @@ Future<void> showExportSheet(
     showSnack(context, l10n.documentHasNoPages);
     return;
   }
-  final choice = await showModalBottomSheet<String>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.picture_as_pdf_outlined),
-            title: Text(l10n.shareAsPdf),
-            subtitle: Text(l10n.pagesInOneFile(list.length)),
-            onTap: () => Navigator.pop(ctx, 'pdf'),
-          ),
-          if (OcrService.isSupported)
-            ListTile(
-              leading: const Icon(Icons.manage_search),
-              title: Text(l10n.shareAsSearchablePdf),
-              subtitle: Text(l10n.searchablePdfSubtitle),
-              onTap: () => Navigator.pop(ctx, 'pdf-ocr'),
-            ),
-          ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: Text(l10n.shareAsPasswordPdf),
-            subtitle: Text(l10n.aes256Encrypted),
-            onTap: () => Navigator.pop(ctx, 'pdf-lock'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.image_outlined),
-            title: Text(l10n.shareAsJpg),
-            subtitle: Text(l10n.imageCount(list.length)),
-            onTap: () => Navigator.pop(ctx, 'jpg'),
-          ),
-        ],
+  final choice = await showActionSheet<String>(
+    context,
+    title: l10n.shareSheetTitle(doc.name),
+    subtitle: l10n.pageCount(list.length),
+    actions: [
+      SheetAction(
+        'pdf',
+        Icons.picture_as_pdf_outlined,
+        l10n.shareAsPdf,
+        subtitle: l10n.pagesInOneFile(list.length),
       ),
-    ),
+      if (OcrService.isSupported)
+        SheetAction(
+          'pdf-ocr',
+          Icons.manage_search,
+          l10n.shareAsSearchablePdf,
+          subtitle: l10n.searchablePdfSubtitle,
+        ),
+      SheetAction(
+        'pdf-lock',
+        Icons.lock_outline,
+        l10n.shareAsPasswordPdf,
+        subtitle: l10n.aes256Encrypted,
+      ),
+      SheetAction(
+        'jpg',
+        Icons.image_outlined,
+        l10n.shareAsJpg,
+        subtitle: l10n.imageCount(list.length),
+      ),
+    ],
   );
   if (choice == null || !context.mounted) return;
   if (choice == 'pdf' || choice == 'pdf-ocr' || choice == 'pdf-lock') {

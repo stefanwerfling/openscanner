@@ -99,21 +99,35 @@ Future<bool> confirm(
   return result ?? false;
 }
 
-/// Date and time in the format of the current locale.
-String formatDate(BuildContext context, DateTime t) {
+/// Date and time in the format of the current locale: "Today, 11:30",
+/// "Yesterday, 09:10", otherwise the date ("18 Dec 2026").
+String formatDate(BuildContext context, DateTime t, {DateTime? now}) {
+  final l10n = context.l10n;
   final locale = Localizations.localeOf(context).toLanguageTag();
-  return DateFormat.yMd(locale).add_jm().format(t);
+  final today = DateUtils.dateOnly(now ?? DateTime.now());
+  final day = DateUtils.dateOnly(t);
+  final time = DateFormat.jm(locale).format(t);
+  if (day == today) return l10n.todayAt(time);
+  if (day == DateUtils.addDaysToDate(today, -1)) return l10n.yesterdayAt(time);
+  return DateFormat.yMMMd(locale).format(t);
 }
 
 /// Thumbnail of a page. The image is decoded to fit the display area
 /// (sharp, but memory-efficient); [cacheWidth] forces a fixed decode width,
 /// e.g. for zoomable views.
 class PageThumbnail extends StatelessWidget {
-  const PageThumbnail({super.key, required this.file, this.cacheWidth, this.fit = BoxFit.cover});
+  const PageThumbnail({
+    super.key,
+    required this.file,
+    this.cacheWidth,
+    this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+  });
 
   final File? file;
   final int? cacheWidth;
   final BoxFit fit;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +148,7 @@ class PageThumbnail extends StatelessWidget {
           file!,
           key: ValueKey(file!.path),
           fit: fit,
+          alignment: alignment,
           width: constraints.hasBoundedWidth ? constraints.maxWidth : null,
           height: constraints.hasBoundedHeight ? constraints.maxHeight : null,
           cacheWidth: byHeight ? null : (cacheWidth ?? px(constraints.maxWidth)),
@@ -144,4 +159,98 @@ class PageThumbnail extends StatelessWidget {
       },
     );
   }
+}
+
+/// An entry of [showActionSheet].
+class SheetAction<T> {
+  const SheetAction(
+    this.value,
+    this.icon,
+    this.label, {
+    this.subtitle,
+    this.destructive = false,
+    this.selected = false,
+  });
+
+  final T value;
+  final IconData icon;
+  final String label;
+  final String? subtitle;
+  final bool destructive;
+  final bool selected;
+}
+
+/// Bottom sheet with an optional [title] and a list of [actions]; returns
+/// the value of the chosen action or `null`.
+Future<T?> showActionSheet<T>(
+  BuildContext context, {
+  String? title,
+  String? subtitle,
+  required List<SheetAction<T>> actions,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) {
+      final theme = Theme.of(ctx);
+      final scheme = theme.colorScheme;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 8),
+            children: [
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              for (final a in actions)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                  leading: CircleAvatar(
+                    backgroundColor: a.destructive
+                        ? scheme.errorContainer
+                        : a.selected
+                        ? scheme.primary
+                        : scheme.secondaryContainer,
+                    foregroundColor: a.destructive
+                        ? scheme.onErrorContainer
+                        : a.selected
+                        ? scheme.onPrimary
+                        : scheme.onSecondaryContainer,
+                    child: Icon(a.icon, size: 20),
+                  ),
+                  title: Text(
+                    a.label,
+                    style: a.destructive ? TextStyle(color: scheme.error) : null,
+                  ),
+                  subtitle: a.subtitle == null ? null : Text(a.subtitle!),
+                  trailing: a.selected ? Icon(Icons.check, color: scheme.primary) : null,
+                  onTap: () => Navigator.pop(ctx, a.value),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

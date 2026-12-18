@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
+import '../models/document.dart';
 
 void showSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -254,3 +255,7 @@ Future<T?> showActionSheet<T>(
     },
   );
 }
+
+/// Hero tag connecting a document's thumbnail in the list with its first
+/// page in the document screen.
+String documentHeroTag(ScanDocument doc) => 'doc-${doc.id}';

@@ -199,5 +199,9 @@
   "more": "Mehr",
   "reorderHint": "Lange drücken und ziehen zum Sortieren",
   "shareSheetTitle": "„{name}“ teilen",
-  "aboutSection": "Info"
+  "aboutSection": "Info",
+  "recentSection": "Zuletzt bearbeitet",
+  "allDocumentsSection": "Alle Dokumente",
+  "idCardShort": "Ausweis",
+  "tagline": "Scannen. Verbessern. Teilen."
 }

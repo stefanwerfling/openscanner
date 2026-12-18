@@ -181,37 +181,55 @@ class _PageViewerScreenState extends State<PageViewerScreen> {
               ),
             ),
           ),
-          bottomNavigationBar: BottomAppBar(
-            color: Colors.black,
-            child: IconTheme(
-              data: const IconThemeData(color: Colors.white),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  IconButton(tooltip: l10n.edit, icon: const Icon(Icons.tune), onPressed: _edit),
-                  IconButton(tooltip: l10n.crop, icon: const Icon(Icons.crop), onPressed: _crop),
-                  IconButton(
-                    tooltip: l10n.sign,
-                    icon: const Icon(Icons.draw_outlined),
-                    onPressed: _sign,
+          // Floating toolbar over the page.
+          extendBody: true,
+          bottomNavigationBar: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Material(
+              color: const Color(0xE6202020),
+              shape: const StadiumBorder(),
+              child: IconTheme(
+                data: const IconThemeData(color: Colors.white),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      IconButton(
+                        tooltip: l10n.edit,
+                        icon: const Icon(Icons.tune),
+                        onPressed: _edit,
+                      ),
+                      IconButton(
+                        tooltip: l10n.crop,
+                        icon: const Icon(Icons.crop),
+                        onPressed: _crop,
+                      ),
+                      IconButton(
+                        tooltip: l10n.sign,
+                        icon: const Icon(Icons.draw_outlined),
+                        onPressed: _sign,
+                      ),
+                      if (OcrService.isSupported)
+                        IconButton(
+                          tooltip: l10n.recognizeTextAction,
+                          icon: const Icon(Icons.text_snippet_outlined),
+                          onPressed: _ocr,
+                        ),
+                      IconButton(
+                        tooltip: l10n.sharePage,
+                        icon: const Icon(Icons.share_outlined),
+                        onPressed: () => showExportSheet(context, _doc, pages: [_current]),
+                      ),
+                      IconButton(
+                        tooltip: l10n.delete,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: _delete,
+                      ),
+                    ],
                   ),
-                  if (OcrService.isSupported)
-                    IconButton(
-                      tooltip: l10n.recognizeTextAction,
-                      icon: const Icon(Icons.text_snippet_outlined),
-                      onPressed: _ocr,
-                    ),
-                  IconButton(
-                    tooltip: l10n.sharePage,
-                    icon: const Icon(Icons.share_outlined),
-                    onPressed: () => showExportSheet(context, _doc, pages: [_current]),
-                  ),
-                  IconButton(
-                    tooltip: l10n.delete,
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: _delete,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

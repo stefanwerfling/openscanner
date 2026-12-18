@@ -442,5 +442,9 @@
       }
     }
   },
-  "aboutSection": "About"
+  "aboutSection": "About",
+  "recentSection": "Recently edited",
+  "allDocumentsSection": "All documents",
+  "idCardShort": "ID card",
+  "tagline": "Scan. Enhance. Share."
 }

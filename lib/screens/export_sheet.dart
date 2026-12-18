@@ -19,37 +19,86 @@ Future<void> showExportSheet(
     showSnack(context, l10n.documentHasNoPages);
     return;
   }
-  final choice = await showActionSheet<String>(
-    context,
-    title: l10n.shareSheetTitle(doc.name),
-    subtitle: l10n.pageCount(list.length),
-    actions: [
-      SheetAction(
-        'pdf',
-        Icons.picture_as_pdf_outlined,
-        l10n.shareAsPdf,
-        subtitle: l10n.pagesInOneFile(list.length),
-      ),
-      if (OcrService.isSupported)
-        SheetAction(
-          'pdf-ocr',
-          Icons.manage_search,
-          l10n.shareAsSearchablePdf,
-          subtitle: l10n.searchablePdfSubtitle,
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) {
+      final theme = Theme.of(ctx);
+      final scheme = theme.colorScheme;
+      final options = [
+        _ShareOption(
+          'pdf',
+          Icons.picture_as_pdf_outlined,
+          l10n.shareAsPdf,
+          l10n.pagesInOneFile(list.length),
+          scheme.primaryContainer,
+          scheme.onPrimaryContainer,
         ),
-      SheetAction(
-        'pdf-lock',
-        Icons.lock_outline,
-        l10n.shareAsPasswordPdf,
-        subtitle: l10n.aes256Encrypted,
-      ),
-      SheetAction(
-        'jpg',
-        Icons.image_outlined,
-        l10n.shareAsJpg,
-        subtitle: l10n.imageCount(list.length),
-      ),
-    ],
+        if (OcrService.isSupported)
+          _ShareOption(
+            'pdf-ocr',
+            Icons.manage_search,
+            l10n.shareAsSearchablePdf,
+            l10n.searchablePdfSubtitle,
+            scheme.tertiaryContainer,
+            scheme.onTertiaryContainer,
+          ),
+        _ShareOption(
+          'pdf-lock',
+          Icons.lock_outline,
+          l10n.shareAsPasswordPdf,
+          l10n.aes256Encrypted,
+          scheme.secondaryContainer,
+          scheme.onSecondaryContainer,
+        ),
+        _ShareOption(
+          'jpg',
+          Icons.image_outlined,
+          l10n.shareAsJpg,
+          l10n.imageCount(list.length),
+          scheme.surfaceContainerHighest,
+          scheme.onSurface,
+        ),
+      ];
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.shareSheetTitle(doc.name),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      l10n.pageCount(list.length),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 1.25,
+                children: [for (final o in options) _ShareTile(option: o)],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
   if (choice == null || !context.mounted) return;
   if (choice == 'pdf' || choice == 'pdf-ocr' || choice == 'pdf-lock') {
@@ -152,4 +201,62 @@ Future<(String, bool)?> _askPassword(BuildContext context) {
       },
     ),
   );
+}
+
+class _ShareOption {
+  const _ShareOption(this.value, this.icon, this.title, this.subtitle, this.color, this.onColor);
+
+  final String value;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final Color onColor;
+}
+
+class _ShareTile extends StatelessWidget {
+  const _ShareTile({required this.option});
+
+  final _ShareOption option;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final o = option;
+    return Material(
+      color: o.color,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.pop(context, o.value),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(o.icon, color: o.onColor, size: 28),
+              const Spacer(),
+              Text(
+                o.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: o.onColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                o.subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: o.onColor.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -726,4 +726,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutSection => 'About';
+
+  @override
+  String get recentSection => 'Recently edited';
+
+  @override
+  String get allDocumentsSection => 'All documents';
+
+  @override
+  String get idCardShort => 'ID card';
+
+  @override
+  String get tagline => 'Scan. Enhance. Share.';
 }

@@ -146,6 +146,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: SwitchListTile(
                     contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                    secondary: _IconBadge(
+                      Icons.document_scanner_outlined,
+                      theme.colorScheme.primaryContainer,
+                      theme.colorScheme.onPrimaryContainer,
+                    ),
                     title: Text(l10n.liveScanner),
                     subtitle: Text(l10n.liveScannerSubtitle),
                     value: _app!.liveScanner,
@@ -156,14 +161,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ),
-                _SectionTitle(l10n.aiOcrSection),
+                const SizedBox(height: 16),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(l10n.aiOcrInfo, style: theme.textTheme.bodySmall),
+                        Row(
+                          children: [
+                            _IconBadge(
+                              Icons.auto_awesome,
+                              theme.colorScheme.tertiaryContainer,
+                              theme.colorScheme.onTertiaryContainer,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(l10n.aiOcrSection, style: theme.textTheme.titleMedium),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.aiOcrInfo,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         if (_hasKey)
                           ListTile(
@@ -260,7 +284,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Card(
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
-                    leading: const Icon(Icons.info_outline),
+                    leading: _IconBadge(
+                      Icons.info_outline,
+                      theme.colorScheme.secondaryContainer,
+                      theme.colorScheme.onSecondaryContainer,
+                    ),
                     title: Text(l10n.aboutApp),
                     subtitle: const Text('OpenScanner 1.0.0'),
                     onTap: () => showAboutDialog(
@@ -274,6 +302,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Icon on a colored rounded square.
+class _IconBadge extends StatelessWidget {
+  const _IconBadge(this.icon, this.color, this.onColor);
+
+  final IconData icon;
+  final Color color;
+  final Color onColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      child: Icon(icon, color: onColor, size: 22),
     );
   }
 }

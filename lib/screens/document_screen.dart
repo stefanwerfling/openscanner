@@ -65,6 +65,8 @@ class DocumentScreen extends StatelessWidget {
           color: theme.colorScheme.onSurfaceVariant,
         );
         return Scaffold(
+          // The page grid scrolls behind the floating toolbar.
+          extendBody: true,
           appBar: AppBar(
             title: InkWell(
               borderRadius: BorderRadius.circular(8),
@@ -184,8 +186,8 @@ class DocumentScreen extends StatelessWidget {
   }
 }
 
-/// Bottom bar with secondary actions on the left and the share button on
-/// the right.
+/// Floating toolbar with secondary actions on the left and the share button
+/// on the right.
 class _BottomBar extends StatelessWidget {
   const _BottomBar({required this.children, required this.share});
 
@@ -194,12 +196,16 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Material(
+        elevation: 6,
+        shadowColor: Colors.black45,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
           child: Row(children: [...children, const Spacer(), share]),
         ),
       ),
@@ -260,7 +266,7 @@ class _PageGrid extends StatelessWidget {
         final columns = (constraints.maxWidth / 170).floor().clamp(2, 8);
         final tileWidth = (constraints.maxWidth - spacing * (columns + 1)) / columns;
         return GridView.builder(
-          padding: const EdgeInsets.all(spacing),
+          padding: const EdgeInsets.fromLTRB(spacing, spacing, spacing, 120),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             mainAxisSpacing: spacing,
@@ -270,10 +276,11 @@ class _PageGrid extends StatelessWidget {
           itemCount: pages.length,
           itemBuilder: (context, i) {
             final page = pages[i];
-            Widget tile({bool highlight = false}) => _PageTile(
+            Widget tile({bool highlight = false, bool hero = false}) => _PageTile(
               file: store.pageFile(document, page),
               number: i + 1,
               highlight: highlight,
+              heroTag: hero && i == 0 ? documentHeroTag(document) : null,
               onTap: () => onOpen(i),
             );
             return DragTarget<int>(
@@ -289,7 +296,7 @@ class _PageGrid extends StatelessWidget {
                   child: SizedBox(width: tileWidth, height: tileWidth / 0.72, child: tile()),
                 ),
                 childWhenDragging: Opacity(opacity: 0.3, child: tile()),
-                child: tile(highlight: candidates.isNotEmpty),
+                child: tile(highlight: candidates.isNotEmpty, hero: true),
               ),
             );
           },
@@ -305,12 +312,16 @@ class _PageTile extends StatelessWidget {
     required this.number,
     required this.onTap,
     this.highlight = false,
+    this.heroTag,
   });
 
   final File file;
   final int number;
   final VoidCallback onTap;
   final bool highlight;
+
+  /// Hero tag for the flight from the document list (first page only).
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +342,12 @@ class _PageTile extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: PageThumbnail(file: file, fit: BoxFit.contain),
+                  child: heroTag == null
+                      ? PageThumbnail(file: file, fit: BoxFit.contain)
+                      : Hero(
+                          tag: heroTag!,
+                          child: PageThumbnail(file: file, fit: BoxFit.contain),
+                        ),
                 ),
               ),
               const SizedBox(height: 6),

@@ -726,4 +726,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aboutSection => 'Info';
+
+  @override
+  String get recentSection => 'Zuletzt bearbeitet';
+
+  @override
+  String get allDocumentsSection => 'Alle Dokumente';
+
+  @override
+  String get idCardShort => 'Ausweis';
+
+  @override
+  String get tagline => 'Scannen. Verbessern. Teilen.';
 }

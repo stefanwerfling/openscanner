@@ -1292,6 +1292,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'About'**
   String get aboutSection;
+
+  /// No description provided for @recentSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently edited'**
+  String get recentSection;
+
+  /// No description provided for @allDocumentsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'All documents'**
+  String get allDocumentsSection;
+
+  /// No description provided for @idCardShort.
+  ///
+  /// In en, this message translates to:
+  /// **'ID card'**
+  String get idCardShort;
+
+  /// No description provided for @tagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan. Enhance. Share.'**
+  String get tagline;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

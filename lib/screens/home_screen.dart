@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
 import '../models/document.dart';
@@ -25,11 +26,24 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _store = DocumentStore.instance;
   final _searchController = TextEditingController();
+  final _scroll = ScrollController();
   _Sort _sort = _Sort.newest;
+  bool _showFab = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      // Roughly when the quick action tiles leave the screen.
+      final show = _scroll.offset > 230;
+      if (show != _showFab) setState(() => _showFab = show);
+    });
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -83,21 +97,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _createIdCard() async {
     final doc = await createIdCardDocument(context, folderId: widget.folderId);
     if (doc != null && mounted) await _open(doc);
-  }
-
-  Future<void> _showCreateOptions() async {
-    final l10n = context.l10n;
-    final choice = await showActionSheet<String>(
-      context,
-      actions: [
-        if (ScanService.cameraSupported)
-          SheetAction('idcard', Icons.badge_outlined, l10n.scanIdCard),
-        SheetAction('import', Icons.photo_library_outlined, l10n.importImages),
-      ],
-    );
-    if (!mounted) return;
-    if (choice == 'idcard') await _createIdCard();
-    if (choice == 'import') await _create(ScanSource.gallery);
   }
 
   Future<void> _rename(ScanDocument doc) async {
@@ -294,14 +293,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _store,
-      builder: (context, _) => Scaffold(
-        body: _body(context),
-        // The empty state has its own buttons.
-        floatingActionButton:
-            widget.folderId == null && _store.documents.isEmpty && _store.folders.isEmpty
-            ? null
-            : _fab(context),
-      ),
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final headerIsLight =
+            ThemeData.estimateBrightnessForColor(scheme.primaryContainer) == Brightness.light;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: headerIsLight ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+          child: Scaffold(body: _body(context), floatingActionButton: _fab(context)),
+        );
+      },
     );
   }
 
@@ -310,26 +310,27 @@ class _HomeScreenState extends State<HomeScreen> {
     final folders = _visibleFolders();
     final docs = _visibleDocuments();
     final searching = _query.isNotEmpty;
+    final folder = _store.folderById(widget.folderId);
+    final levelDocs = _store.documentsIn(widget.folderId);
+    final pageTotal = levelDocs.fold<int>(0, (n, d) => n + d.pages.length);
+    final recent = searching || widget.folderId != null || docs.length < 3
+        ? const <ScanDocument>[]
+        : ([...docs]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt))).take(6).toList();
     return CustomScrollView(
+      controller: _scroll,
       slivers: [
-        SliverAppBar(
-          floating: true,
-          snap: true,
-          title: widget.folderId == null
-              ? Text(
-                  'OpenScanner',
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                )
-              : Text(_store.folderById(widget.folderId)?.name ?? ''),
-          actions: [_moreMenu()],
-        ),
         SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: SearchBar(
+          child: _Header(
+            title: folder?.name ?? 'OpenScanner',
+            subtitle: levelDocs.isEmpty
+                ? l10n.tagline
+                : '${l10n.documentCount(levelDocs.length)} · ${l10n.pageCount(pageTotal)}',
+            isFolder: folder != null,
+            menu: _moreMenu(),
+            search: SearchBar(
               controller: _searchController,
               hintText: l10n.searchHint,
+              backgroundColor: WidgetStatePropertyAll(Theme.of(context).colorScheme.surface),
               leading: const Icon(Icons.search),
               trailing: [
                 if (searching)
@@ -343,24 +344,48 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        if (!searching)
+          SliverToBoxAdapter(
+            child: _QuickActions(
+              onScan: () => _create(ScanSource.camera),
+              onIdCard: _createIdCard,
+              onImport: () => _create(ScanSource.gallery),
+            ),
+          ),
         if (folders.isEmpty && docs.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: searching
                 ? _Message(icon: Icons.search_off, text: l10n.noMatchingDocuments)
                 : widget.folderId == null
-                ? _EmptyState(
-                    onScan: () => _create(ScanSource.camera),
-                    onImport: () => _create(ScanSource.gallery),
+                ? _Message(
+                    icon: Icons.auto_awesome_outlined,
+                    title: l10n.noDocumentsYet,
+                    text: ScanService.cameraSupported ? l10n.emptyHintCamera : l10n.emptyHintImport,
                   )
                 : _Message(icon: Icons.folder_open_outlined, text: l10n.folderEmpty),
           )
         else ...[
+          if (recent.isNotEmpty) ...[
+            SliverToBoxAdapter(child: _SectionHeader(l10n.recentSection)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 210,
+                child: CarouselView.weighted(
+                  flexWeights: const [3, 2, 1],
+                  itemSnapping: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  onTap: (i) => _open(recent[i]),
+                  children: [for (final d in recent) _RecentCard(document: d)],
+                ),
+              ),
+            ),
+          ],
           if (folders.isNotEmpty) ...[
             SliverToBoxAdapter(child: _SectionHeader(l10n.foldersSection)),
             SliverToBoxAdapter(
               child: SizedBox(
-                height: 64,
+                height: 68,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
@@ -383,7 +408,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (docs.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: _SectionHeader(
-                '${l10n.documentsSection} · ${docs.length}',
+                '${recent.isEmpty ? l10n.documentsSection : l10n.allDocumentsSection} · ${docs.length}',
                 trailing: _sortMenu(),
               ),
             ),
@@ -398,11 +423,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 delegate: SliverChildBuilderDelegate(childCount: docs.length, (_, i) {
                   final d = docs[i];
-                  return _DocumentCard(
+                  return _FadeIn(
                     key: ValueKey(d.id),
-                    document: d,
-                    onOpen: () => _open(d),
-                    onMore: () => _documentActions(d),
+                    index: i,
+                    child: _DocumentCard(
+                      document: d,
+                      onOpen: () => _open(d),
+                      onMore: () => _documentActions(d),
+                    ),
                   );
                 }),
               ),
@@ -413,37 +441,292 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _fab(BuildContext context) {
+  Widget? _fab(BuildContext context) {
     final l10n = context.l10n;
-    return ScanService.cameraSupported
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              FloatingActionButton.small(
-                heroTag: 'more',
-                tooltip: l10n.more,
-                elevation: 1,
-                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
-                onPressed: _showCreateOptions,
-                child: const Icon(Icons.add),
+    final camera = ScanService.cameraSupported;
+    // The quick actions at the top cover scanning; the FAB appears once they
+    // have scrolled out of view.
+    return AnimatedScale(
+      scale: _showFab ? 1 : 0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutBack,
+      child: FloatingActionButton.extended(
+        heroTag: 'scan',
+        onPressed: _showFab ? () => _create(camera ? ScanSource.camera : ScanSource.gallery) : null,
+        icon: Icon(camera ? Icons.document_scanner_outlined : Icons.photo_library_outlined),
+        label: Text(camera ? l10n.scan : l10n.importAction),
+      ),
+    );
+  }
+}
+
+/// Colored header with logo/back button, title, statistics, menu and the
+/// search bar.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.title,
+    required this.subtitle,
+    required this.isFolder,
+    required this.menu,
+    required this.search,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool isFolder;
+  final Widget menu;
+  final Widget search;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [scheme.primaryContainer, scheme.tertiaryContainer],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      padding: EdgeInsets.fromLTRB(isFolder ? 4 : 20, top + 12, 4, 20),
+      child: IconTheme(
+        data: IconThemeData(color: scheme.onPrimaryContainer),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (isFolder)
+                  const BackButton()
+                else
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(Icons.document_scanner_rounded, color: scheme.onPrimary),
+                  ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onPrimaryContainer.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                menu,
+              ],
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: EdgeInsets.only(left: isFolder ? 16 : 0, right: 16),
+              child: search,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Large tiles for the main actions: scan, ID card, import.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.onScan, required this.onIdCard, required this.onImport});
+
+  final VoidCallback onScan;
+  final VoidCallback onIdCard;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final camera = ScanService.cameraSupported;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: SizedBox(
+        height: 104,
+        child: Row(
+          children: [
+            if (camera) ...[
+              Expanded(
+                child: _ActionTile(
+                  icon: Icons.document_scanner_outlined,
+                  label: l10n.scan,
+                  color: scheme.primary,
+                  onColor: scheme.onPrimary,
+                  onTap: onScan,
+                ),
               ),
-              const SizedBox(height: 14),
-              FloatingActionButton.extended(
-                heroTag: 'scan',
-                onPressed: () => _create(ScanSource.camera),
-                icon: const Icon(Icons.document_scanner_outlined),
-                label: Text(l10n.scan),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _ActionTile(
+                  icon: Icons.badge_outlined,
+                  label: l10n.idCardShort,
+                  color: scheme.tertiaryContainer,
+                  onColor: scheme.onTertiaryContainer,
+                  onTap: onIdCard,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: _ActionTile(
+                icon: Icons.photo_library_outlined,
+                label: l10n.importAction,
+                color: scheme.secondaryContainer,
+                onColor: scheme.onSecondaryContainer,
+                onTap: onImport,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color onColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: onColor, size: 28),
+              const Spacer(),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: onColor, fontWeight: FontWeight.w700),
               ),
             ],
-          )
-        : FloatingActionButton.extended(
-            heroTag: 'import',
-            onPressed: () => _create(ScanSource.gallery),
-            icon: const Icon(Icons.photo_library_outlined),
-            label: Text(l10n.importAction),
-          );
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Large preview in the "recently edited" carousel.
+class _RecentCard extends StatelessWidget {
+  const _RecentCard({required this.document});
+
+  final ScanDocument document;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DocumentStore.instance;
+    final first = document.pages.isEmpty ? null : store.pageFile(document, document.pages.first);
+    final theme = Theme.of(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageThumbnail(file: first, alignment: Alignment.topCenter),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.45, 1],
+              colors: [Colors.transparent, Color(0xCC000000)],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                document.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                formatDate(context, document.updatedAt),
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Fades and slides [child] in, slightly delayed by its [index].
+class _FadeIn extends StatelessWidget {
+  const _FadeIn({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 280 + 45 * index.clamp(0, 8)),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 18 * (1 - v)), child: child),
+      ),
+    );
   }
 }
 
@@ -457,16 +740,13 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, trailing == null ? 20 : 8, 10),
+      padding: EdgeInsets.fromLTRB(20, 18, trailing == null ? 20 : 8, 10),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           ?trailing,
@@ -477,84 +757,37 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text});
+  const _Message({required this.icon, required this.text, this.title});
 
   final IconData icon;
+  final String? title;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.outline),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onScan, required this.onImport});
-
-  final VoidCallback onScan;
-  final VoidCallback onImport;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final l10n = context.l10n;
-    final camera = ScanService.cameraSupported;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 32, 32, 120),
+        padding: const EdgeInsets.fromLTRB(32, 32, 32, 96),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
-              child: Icon(
-                Icons.document_scanner_outlined,
-                size: 56,
-                color: scheme.onPrimaryContainer,
-              ),
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(color: scheme.surfaceContainerHigh, shape: BoxShape.circle),
+              child: Icon(icon, size: 44, color: scheme.primary),
             ),
-            const SizedBox(height: 24),
-            Text(l10n.noDocumentsYet, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
+            if (title != null) ...[
+              Text(title!, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 6),
+            ],
             Text(
-              camera ? l10n.emptyHintCamera : l10n.emptyHintImport,
+              text,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              alignment: WrapAlignment.center,
-              children: [
-                if (camera)
-                  FilledButton.icon(
-                    onPressed: onScan,
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    label: Text(l10n.scan),
-                  ),
-                FilledButton.tonalIcon(
-                  onPressed: onImport,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(l10n.importImages),
-                ),
-              ],
             ),
           ],
         ),
@@ -564,12 +797,7 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _DocumentCard extends StatelessWidget {
-  const _DocumentCard({
-    super.key,
-    required this.document,
-    required this.onOpen,
-    required this.onMore,
-  });
+  const _DocumentCard({required this.document, required this.onOpen, required this.onMore});
 
   final ScanDocument document;
   final VoidCallback onOpen;
@@ -601,7 +829,10 @@ class _DocumentCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    PageThumbnail(file: first, alignment: Alignment.topCenter),
+                    Hero(
+                      tag: documentHeroTag(document),
+                      child: PageThumbnail(file: first, alignment: Alignment.topCenter),
+                    ),
                     if (count > 1)
                       Positioned(
                         right: 8,
@@ -705,6 +936,13 @@ class _FolderChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // Stable accent color per folder.
+    final accents = [
+      (scheme.secondaryContainer, scheme.onSecondaryContainer),
+      (scheme.tertiaryContainer, scheme.onTertiaryContainer),
+      (scheme.primaryContainer, scheme.onPrimaryContainer),
+    ];
+    final (accent, onAccent) = accents[folder.id.codeUnits.fold(0, (a, b) => a + b) % 3];
     return Card(
       color: scheme.surfaceContainer,
       clipBehavior: Clip.antiAlias,
@@ -722,11 +960,8 @@ class _FolderChip extends StatelessWidget {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.folder_rounded, color: scheme.onSecondaryContainer),
+                  decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.folder_rounded, color: onAccent),
                 ),
                 const SizedBox(width: 12),
                 Flexible(
